@@ -7,6 +7,7 @@ export function mockKino({ routes = {}, native = false, nativeStatus = null } = 
   const kino = {
     lang: "es", device: "phone",
     sleep: async () => {},
+    error: (code, message) => Object.assign(new Error(message), { code }),
     storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => { store.set(k, v); }, remove: (k) => { store.delete(k); } },
     fetch: async (url) => {
       calls.fetch.push(url);
@@ -21,6 +22,11 @@ export function mockKino({ routes = {}, native = false, nativeStatus = null } = 
       get: async (ids) => ids.map((i) => cat.get(i)).filter(Boolean),
       clear: async () => { calls.clear++; cat.clear(); },
       count: async () => cat.size,
+      search: async ({ q = "", limit = 50, offset = 0 } = {}) => {
+        const w = q.toLowerCase().split(/\s+/).filter(Boolean);
+        const all = [...cat.values()].filter((i) => w.every((x) => i.title.toLowerCase().includes(x))).sort((a, b) => a.title.localeCompare(b.title));
+        return { items: all.slice(offset, offset + limit), total: all.length };
+      },
     },
   };
   if (native) {

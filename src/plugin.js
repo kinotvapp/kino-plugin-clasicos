@@ -35,9 +35,7 @@ export async function resolve(ref) {
   return { ...first, ...(rest.length ? { alternatives: rest } : {}), subtitles: subtitlesOf(d), ...(secs ? { durationMs: Math.round(secs * 1000) } : {}) };
 }
 
-// Placeholders so the manifest's capabilities validate; Task 3 (home/search/browse) and Task 4 (screen) replace them.
-export async function home() { return []; }
-export async function search() { return []; }
-export async function browse() { return { items: [] }; }
+// Placeholders so the manifest's capabilities validate; Task 4 (screen) replaces them.
+export { home, search, browse } from "./kino-catalog.js";
 export async function screen() { return { state: {} }; }
 export async function screenEvent() { return { state: {} }; }
