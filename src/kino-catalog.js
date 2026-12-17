@@ -36,6 +36,9 @@ function lists(s, date) {
   L["row:silent"] = { title: e ? "Silent cinema" : "Cine mudo", ids: s.silent || [] };
   L["row:shorts"] = { title: e ? "Shorts" : "Cortos", ids: s.shorts || [] };
   for (const d of s.decades || []) L[`decade:${d.key}`] = { title: e ? `${d.key}s` : `Años ${d.key}`, ids: d.ids };
+  const span = (ok) => (s.decades || []).filter((d) => ok(Number(d.key))).flatMap((d) => d.ids);
+  L["decade:early"] = { title: e ? "Before 1900" : "Antes de 1900", ids: span((k) => k < 1900) };
+  L["decade:later"] = { title: e ? "From 1960" : "Después de 1960", ids: span((k) => k >= 1960) };
   for (const g of s.genres || []) L[`genre:${g.key}`] = { title: (e ? g.en : g.es) || g.key, ids: g.ids };
   for (const d of s.directors || []) L[`director:${d.q}`] = { title: d.name, ids: d.ids };
   return L;

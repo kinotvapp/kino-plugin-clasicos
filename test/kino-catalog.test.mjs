@@ -120,3 +120,14 @@ test("home never throws and translates the notice", async () => {
   m.kino.lang = "en";
   assert.equal((await home(D))[0].title, "Preparing the catalog…");
 });
+
+test("decade:later and decade:early browse the spans past 1960 and before 1900", async () => {
+  setup(real, realGz);
+  await home(D);
+  const span = (ok) => real.summary.decades.filter((d) => ok(+d.key)).flatMap((d) => d.ids);
+  for (const [ref, ids] of [["decade:later", span((k) => k >= 1960)], ["decade:early", span((k) => k < 1900)]]) {
+    assert.ok(ids.length > 0, ref);
+    const p = await browse(ref, undefined, D);
+    assert.deepEqual(p.items.map((i) => i.id), ids.slice(0, 24));
+  }
+});

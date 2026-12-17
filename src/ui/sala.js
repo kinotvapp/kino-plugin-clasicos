@@ -5,7 +5,7 @@ import { SCRIM_TOP } from "../art.js";
 import { FILL, txt, pic, head, titleEs, titleEn, metaLine, licence, dur, count, tag, scrimDown, picOf, playGo, openFilm, initials, surname, upScale } from "./parts.js";
 
 export const HERO_H = 400; // the design's 400 px, on Kino's size scale
-export const DECADES = ["1900", "1910", "1920", "1930", "1940", "1950", "later"];
+export const DECADES = ["early", "1900", "1910", "1920", "1930", "1940", "1950", "later"];
 
 /** The two buttons under a title: «Ver ahora» (gold pill with the design's triangle) and «+ Mi lista» (outlined pill). */
 export function actions(key, d, inList) {
@@ -122,13 +122,28 @@ function poster(d, i) {
           txt("dpt" + i, titleEs(d), titleEn(d), { style: "caption", bold: true, maxLines: 3, positioned: { left: 8, right: 8, bottom: 8 } }),
         ],
       },
-      txt("dpd" + i, surname(d.d && d.d[0]), surname(d.d && d.d[0]), { style: "caption", color: "muted", maxLines: 1 }),
+      ...(surname(d.d && d.d[0]) ? [txt("dpd" + i, surname(d.d[0]), surname(d.d[0]), { style: "caption", color: "muted", maxLines: 1 })] : []), // an empty text is dropped
     ],
   };
 }
 
 // «Después» has no list of its own in browse: its «Ver todo» opens the 1960s, the first decade it holds
-const decadeRef = (dec) => `decade:${dec === "later" ? "1960" : dec}`;
+const decadeRef = (dec) => `decade:${dec}`;
+const decadeTitle = (dec) => (dec === "later" ? ["Después de 1960", "From 1960"] : dec === "early" ? ["Antes de 1900", "Before 1900"] : [`Años ${dec}`, `The ${dec}s`]);
+const decadeLabel = (k) => (k === "later" ? ["Después", "Later"] : k === "early" ? ["Antes", "Before"] : [k, k + "s"]);
+
+/** The design's decade pills: tappable boxes (gold when chosen, outlined otherwise) in a sideways row. */
+const decPills = (dec) => ({
+  type: "SingleChildScrollView", key: "decChips", direction: "horizontal", padding: { x: 16, bottom: 12 }, children: [{
+    type: "Row", key: "dec", gap: 8, crossAxisAlignment: "center", children: DECADES.map((k) => {
+      const on = k === dec, [es, en] = decadeLabel(k);
+      return {
+        type: "Row", key: "dec-" + k, padding: { x: 16, y: 8 }, borderRadius: "full", onTap: { event: "dec", arg: k },
+        ...(on ? { background: "primary" } : { border: { width: 1, color: "muted" } }), children: [txt("decl-" + k, es, en, { style: "p", bold: true })],
+      };
+    }),
+  }],
+});
 
 function director(a, i) {
   return {
@@ -181,14 +196,8 @@ export function salaNodes(x) {
     ...(x.pin ? [pinCard()] : []),
     ...(x.cont.length ? [head("h-cont", "Seguir viendo", "Continue watching"), { type: "Column", key: "cont", gap: 8, padding: { x: 16 }, children: x.cont.map(contRow) }] : []),
     ...(x.week.length ? [head("h-week", "Cartelera de la semana", "This week's bill"), sideways("week", 12, x.week.map((d, i) => weekCard(d, i, x)))] : []),
-    head("h-dec", "Por décadas", "By decade", { go: { browse: { ref: decadeRef(x.dec), title: `Años ${decadeRef(x.dec).slice(7)}`, titleEn: `The ${decadeRef(x.dec).slice(7)}s` } } }),
-    // a sideways scroll gives the chips an unbounded width: Kino's chips then stay on one line
-    {
-      type: "SingleChildScrollView", key: "decChips", direction: "horizontal", padding: { x: 16, bottom: 12 }, children: [{
-        type: "Chips", key: "dec", value: x.dec, onChanged: "dec",
-        options: DECADES.map((k) => (k === "later" ? { value: k, label: "Después", labelEn: "Later" } : { value: k, label: k, labelEn: k + "s" })),
-      }],
-    },
+    head("h-dec", "Por décadas", "By decade", { go: { browse: { ref: decadeRef(x.dec), title: decadeTitle(x.dec)[0], titleEn: decadeTitle(x.dec)[1] } } }),
+    decPills(x.dec),
     ...(x.decade.length ? [sideways("decRow", 12, x.decade.map(poster))] : [txt("decNone", "Sin películas de esta década.", "No films from this decade.", { style: "caption", color: "muted", padding: { x: 16 } })]),
     ...(dirs.length ? [head("h-dir", "Directores", "Directors"), sideways("dirs", 12, dirs.map(director))] : []),
     ...((sum.genres || []).length ? [head("h-gen", "Géneros", "Genres"), genres(sum)] : []),

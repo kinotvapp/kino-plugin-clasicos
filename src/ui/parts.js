@@ -12,7 +12,7 @@ export const pic = (key, data, size, alt, altEn) => ({ type: "Image", key, url: 
 export const head = (key, es, en, link) => ({
   type: "Row", key, crossAxisAlignment: "center", padding: { x: 16, top: 24, bottom: 12 }, children: [
     txt(key + "-t", es, en, { style: "h3", bold: true, flex: 1 }),
-    ...(link ? [{ type: "TextButton", key: key + "-l", labelText: "Ver todo", labelTextEn: "See all", onPressed: link }] : []),
+    ...(link ? [txt(key + "-l", "Ver todo", "See all", { style: "caption", color: "muted", onTap: link })] : []),
   ],
 });
 

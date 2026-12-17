@@ -28,8 +28,8 @@ const byIds = async (ids) => {
   return (list) => list.map((i) => got.get(i)).filter(Boolean);
 };
 
-/** The ids of the decade chip [dec]: its own, or every decade from 1960 for «Después». */
-const decadeIds = (sum, dec) => (sum.decades || []).filter((d) => (dec === "later" ? Number(d.key) >= 1960 : d.key === dec)).flatMap((d) => d.ids);
+/** The ids of the decade chip [dec]: its own, or «Antes» (before 1900) or «Después» (1960 on). */
+const decadeIds = (sum, dec) => (sum.decades || []).filter((d) => (dec === "later" ? Number(d.key) >= 1960 : dec === "early" ? Number(d.key) < 1900 : d.key === dec)).flatMap((d) => d.ids);
 
 export async function screen(ctx) {
   const s = ctx.state && typeof ctx.state === "object" ? ctx.state : {};
@@ -138,7 +138,9 @@ export async function playerEvent(event, context) {
   if (event && event.type === "ended") {
     // finished: off the shelf
   } else if (event && ["started", "paused", "resumed"].includes(event.type) && c.durationMs > 0) {
-    seg = [{ id: ref, pos: Math.max(0, c.positionMs | 0), dur: c.durationMs | 0, at: Date.now() }, ...seg];
+    const prev = readSeg().find((e) => e.id === ref);
+    const pos = event.type === "started" && !(c.positionMs > 0) && prev ? prev.pos : Math.max(0, c.positionMs | 0); // a start at 0 must not wipe the kept place
+    seg = [{ id: ref, pos, dur: c.durationMs | 0, at: Date.now() }, ...seg];
   } else return null;
   kino.storage.set(SEG_KEY, JSON.stringify(seg.slice(0, SEG_MAX)));
   return null;

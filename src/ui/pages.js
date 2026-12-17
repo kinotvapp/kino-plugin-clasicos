@@ -100,7 +100,7 @@ export function preparingNodes(prep) {
     type: "Column", key: "prepBox", gap: 16, padding: { x: 24, top: 48, bottom: 24 }, children: [
       { type: "Row", key: "prepBrand", gap: 4, children: [txt("prepK", "Kino", "Kino", { style: "h2", bold: true }), txt("prepC", "Clásicos", "Clásicos", { style: "h2", bold: true, color: "primary" })] },
       txt("prepT", "Preparando el catálogo…", "Preparing the catalog…", { style: "h4", bold: true }),
-      { type: "LinearProgressIndicator", key: "prepBar", value: Math.min(1, Math.max(0, Number(p.progress) || 0)) },
+      { type: "LinearProgressIndicator", key: "prepBar", ...(Number(p.progress) > 0 ? { value: Math.min(1, Number(p.progress)) } : {}) }, // no value: indeterminate
       txt("prepS", "Kino guarda la lista de miles de películas para buscarlas y abrirlas al instante. Pasa una sola vez.", "Kino keeps the list of thousands of films to search and open them at once. It happens only once.", { style: "caption", color: "muted" }),
       ...(p.error ? [
         txt("prepE", "No se pudo bajar el catálogo. Revisa la conexión.", "The catalog could not be downloaded. Check the connection.", { style: "caption", color: "error" }),

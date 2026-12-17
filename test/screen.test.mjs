@@ -8,6 +8,7 @@ import { checkScreenTree } from "../sdk/screen.mjs";
 import { art } from "../scripts/render-ui-art.mjs";
 import { tonight, weekly } from "../src/picks.js";
 import * as P from "../plugin.js";
+import { preparingNodes } from "../src/ui/pages.js";
 
 const file = JSON.parse(gunzipSync(readFileSync(new URL("../catalog/catalog.json.gz", import.meta.url))));
 const sum = file.summary;
@@ -69,11 +70,28 @@ test("Sala follows the design: tonight's film in the hero, the week's bill, deca
 test("decade chips stay on one line: a sideways scroll holds them; a chip changes the poster row", async () => {
   ready();
   const t = await P.screen({ state: {}, ...PHONE_IMM });
-  const holder = find(t, (x) => x.type === "SingleChildScrollView" && x.children && x.children.some((c) => c.type === "Chips"))[0];
+  const holder = byKey(t, "decChips");
   assert.equal(holder.direction, "horizontal");
-  const chips = holder.children[0];
-  assert.deepEqual(chips.options.map((o) => o.label), ["1900", "1910", "1920", "1930", "1940", "1950", "Después"]);
-  assert.equal(chips.value, "1920");
+  const pills = holder.children[0].children;
+  assert.deepEqual(pills.map((p) => p.children[0].text), ["Antes", "1900", "1910", "1920", "1930", "1940", "1950", "Después"]);
+  assert.ok(pills.every((p) => p.borderRadius === "full" && p.onTap.event === "dec"));
+  const on = pills.filter((p) => p.background === "primary");
+  assert.equal(on.length, 1);
+  assert.equal(on[0].onTap.arg, "1920");
+  assert.equal(on[0].children[0].color, undefined); // Kino reads it on the primary fill
+  assert.ok(pills.filter((p) => p !== on[0]).every((p) => p.border.width === 1 && p.border.color === "muted"));
+  assert.deepEqual(checkScreenTree(t).dropped, []);
+  assert.equal(find(t, (x) => x.type === "Chips").length, 0);
+  // «Ver todo»: muted tappable text; Después and Antes open their own lists
+  const all = byKey(t, "h-dec-l");
+  assert.equal(all.type, "Text");
+  assert.equal(all.color, "muted");
+  assert.equal(all.onTap.go.browse.ref, "decade:1920");
+  const later = await P.screen({ state: { dec: "later" }, ...PHONE_IMM });
+  assert.equal(byKey(later, "h-dec-l").onTap.go.browse.ref, "decade:later");
+  const early = await P.screen({ state: { dec: "early" }, ...PHONE_IMM });
+  assert.equal(byKey(early, "h-dec-l").onTap.go.browse.ref, "decade:early");
+  assert.ok(byKey(early, "dp0"), "pre-1900 films show");
   const s = await ev({}, "dec", undefined, { value: "1950" });
   const t2 = await P.screen({ state: s, ...PHONE_IMM });
   const ids50 = sum.decades.find((x) => x.key === "1950").ids;
@@ -238,3 +256,22 @@ function visiblePixels(uri) {
   }
   return seen;
 }
+
+test("a start at 0 keeps the stored place; a non-zero start updates it", async () => {
+  const m = ready();
+  const id = sum.featured[3];
+  await P.playerEvent({ type: "paused" }, { ref: id, positionMs: 1800000, durationMs: 3600000 });
+  await P.playerEvent({ type: "started" }, { ref: id, positionMs: 0, durationMs: 3600000 });
+  assert.equal(JSON.parse(m.store.get("seg1"))[0].pos, 1800000);
+  await P.playerEvent({ type: "started" }, { ref: id, durationMs: 3600000 });
+  assert.equal(JSON.parse(m.store.get("seg1"))[0].pos, 1800000);
+  await P.playerEvent({ type: "started" }, { ref: id, positionMs: 600000, durationMs: 3600000 });
+  assert.equal(JSON.parse(m.store.get("seg1"))[0].pos, 600000);
+});
+
+test("preparing bar is indeterminate when progress is unknown", async () => {
+  const mk = (p) => byKey({ n: preparingNodes(p) }, "prepBar");
+  assert.equal("value" in mk({ progress: 0 }), false);
+  assert.equal("value" in mk(undefined), false);
+  assert.equal(mk({ progress: 0.4 }).value, 0.4);
+});

@@ -200,6 +200,9 @@ function lists(s, date) {
   L["row:silent"] = { title: e ? "Silent cinema" : "Cine mudo", ids: s.silent || [] };
   L["row:shorts"] = { title: e ? "Shorts" : "Cortos", ids: s.shorts || [] };
   for (const d of s.decades || []) L[`decade:${d.key}`] = { title: e ? `${d.key}s` : `A\xF1os ${d.key}`, ids: d.ids };
+  const span = (ok) => (s.decades || []).filter((d) => ok(Number(d.key))).flatMap((d) => d.ids);
+  L["decade:early"] = { title: e ? "Before 1900" : "Antes de 1900", ids: span((k) => k < 1900) };
+  L["decade:later"] = { title: e ? "From 1960" : "Despu\xE9s de 1960", ids: span((k) => k >= 1960) };
   for (const g of s.genres || []) L[`genre:${g.key}`] = { title: (e ? g.en : g.es) || g.key, ids: g.ids };
   for (const d of s.directors || []) L[`director:${d.q}`] = { title: d.name, ids: d.ids };
   return L;
@@ -278,7 +281,7 @@ var head = (key, es, en2, link) => ({
   padding: { x: 16, top: 24, bottom: 12 },
   children: [
     txt(key + "-t", es, en2, { style: "h3", bold: true, flex: 1 }),
-    ...link ? [{ type: "TextButton", key: key + "-l", labelText: "Ver todo", labelTextEn: "See all", onPressed: link }] : []
+    ...link ? [txt(key + "-l", "Ver todo", "See all", { style: "caption", color: "muted", onTap: link })] : []
   ]
 });
 var titleEs = (d) => d.t && (d.t.es || d.t.en) || d.title || d.id;
@@ -344,7 +347,7 @@ var plus = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AA
 
 // src/ui/sala.js
 var HERO_H = 400;
-var DECADES = ["1900", "1910", "1920", "1930", "1940", "1950", "later"];
+var DECADES = ["early", "1900", "1910", "1920", "1930", "1940", "1950", "later"];
 function actions(key, d, inList) {
   return {
     type: "Row",
@@ -521,11 +524,38 @@ function poster(d, i) {
           txt("dpt" + i, titleEs(d), titleEn(d), { style: "caption", bold: true, maxLines: 3, positioned: { left: 8, right: 8, bottom: 8 } })
         ]
       },
-      txt("dpd" + i, surname(d.d && d.d[0]), surname(d.d && d.d[0]), { style: "caption", color: "muted", maxLines: 1 })
+      ...surname(d.d && d.d[0]) ? [txt("dpd" + i, surname(d.d[0]), surname(d.d[0]), { style: "caption", color: "muted", maxLines: 1 })] : []
+      // an empty text is dropped
     ]
   };
 }
-var decadeRef = (dec) => `decade:${dec === "later" ? "1960" : dec}`;
+var decadeRef = (dec) => `decade:${dec}`;
+var decadeTitle = (dec) => dec === "later" ? ["Despu\xE9s de 1960", "From 1960"] : dec === "early" ? ["Antes de 1900", "Before 1900"] : [`A\xF1os ${dec}`, `The ${dec}s`];
+var decadeLabel = (k) => k === "later" ? ["Despu\xE9s", "Later"] : k === "early" ? ["Antes", "Before"] : [k, k + "s"];
+var decPills = (dec) => ({
+  type: "SingleChildScrollView",
+  key: "decChips",
+  direction: "horizontal",
+  padding: { x: 16, bottom: 12 },
+  children: [{
+    type: "Row",
+    key: "dec",
+    gap: 8,
+    crossAxisAlignment: "center",
+    children: DECADES.map((k) => {
+      const on = k === dec, [es, en2] = decadeLabel(k);
+      return {
+        type: "Row",
+        key: "dec-" + k,
+        padding: { x: 16, y: 8 },
+        borderRadius: "full",
+        onTap: { event: "dec", arg: k },
+        ...on ? { background: "primary" } : { border: { width: 1, color: "muted" } },
+        children: [txt("decl-" + k, es, en2, { style: "p", bold: true })]
+      };
+    })
+  }]
+});
 function director(a, i) {
   return {
     type: "Column",
@@ -606,21 +636,8 @@ function salaNodes(x) {
     ...x.pin ? [pinCard()] : [],
     ...x.cont.length ? [head("h-cont", "Seguir viendo", "Continue watching"), { type: "Column", key: "cont", gap: 8, padding: { x: 16 }, children: x.cont.map(contRow) }] : [],
     ...x.week.length ? [head("h-week", "Cartelera de la semana", "This week's bill"), sideways("week", 12, x.week.map((d, i) => weekCard(d, i, x)))] : [],
-    head("h-dec", "Por d\xE9cadas", "By decade", { go: { browse: { ref: decadeRef(x.dec), title: `A\xF1os ${decadeRef(x.dec).slice(7)}`, titleEn: `The ${decadeRef(x.dec).slice(7)}s` } } }),
-    // a sideways scroll gives the chips an unbounded width: Kino's chips then stay on one line
-    {
-      type: "SingleChildScrollView",
-      key: "decChips",
-      direction: "horizontal",
-      padding: { x: 16, bottom: 12 },
-      children: [{
-        type: "Chips",
-        key: "dec",
-        value: x.dec,
-        onChanged: "dec",
-        options: DECADES.map((k) => k === "later" ? { value: k, label: "Despu\xE9s", labelEn: "Later" } : { value: k, label: k, labelEn: k + "s" })
-      }]
-    },
+    head("h-dec", "Por d\xE9cadas", "By decade", { go: { browse: { ref: decadeRef(x.dec), title: decadeTitle(x.dec)[0], titleEn: decadeTitle(x.dec)[1] } } }),
+    decPills(x.dec),
     ...x.decade.length ? [sideways("decRow", 12, x.decade.map(poster))] : [txt("decNone", "Sin pel\xEDculas de esta d\xE9cada.", "No films from this decade.", { style: "caption", color: "muted", padding: { x: 16 } })],
     ...dirs.length ? [head("h-dir", "Directores", "Directors"), sideways("dirs", 12, dirs.map(director))] : [],
     ...(sum.genres || []).length ? [head("h-gen", "G\xE9neros", "Genres"), genres(sum)] : [],
@@ -771,7 +788,8 @@ function preparingNodes(prep) {
     children: [
       { type: "Row", key: "prepBrand", gap: 4, children: [txt("prepK", "Kino", "Kino", { style: "h2", bold: true }), txt("prepC", "Cl\xE1sicos", "Cl\xE1sicos", { style: "h2", bold: true, color: "primary" })] },
       txt("prepT", "Preparando el cat\xE1logo\u2026", "Preparing the catalog\u2026", { style: "h4", bold: true }),
-      { type: "LinearProgressIndicator", key: "prepBar", value: Math.min(1, Math.max(0, Number(p.progress) || 0)) },
+      { type: "LinearProgressIndicator", key: "prepBar", ...Number(p.progress) > 0 ? { value: Math.min(1, Number(p.progress)) } : {} },
+      // no value: indeterminate
       txt("prepS", "Kino guarda la lista de miles de pel\xEDculas para buscarlas y abrirlas al instante. Pasa una sola vez.", "Kino keeps the list of thousands of films to search and open them at once. It happens only once.", { style: "caption", color: "muted" }),
       ...p.error ? [
         txt("prepE", "No se pudo bajar el cat\xE1logo. Revisa la conexi\xF3n.", "The catalog could not be downloaded. Check the connection.", { style: "caption", color: "error" }),
@@ -887,7 +905,7 @@ var byIds = async (ids) => {
   const got = new Map((await itemsOf([...new Set(ids)])).map((d) => [d.id, d]));
   return (list) => list.map((i) => got.get(i)).filter(Boolean);
 };
-var decadeIds = (sum, dec) => (sum.decades || []).filter((d) => dec === "later" ? Number(d.key) >= 1960 : d.key === dec).flatMap((d) => d.ids);
+var decadeIds = (sum, dec) => (sum.decades || []).filter((d) => dec === "later" ? Number(d.key) >= 1960 : dec === "early" ? Number(d.key) < 1900 : d.key === dec).flatMap((d) => d.ids);
 async function screen(ctx) {
   const s = ctx.state && typeof ctx.state === "object" ? ctx.state : {};
   const x = ctxOf(ctx);
@@ -995,7 +1013,9 @@ async function playerEvent(event, context) {
   let seg = readSeg().filter((e) => e.id !== ref);
   if (event && event.type === "ended") {
   } else if (event && ["started", "paused", "resumed"].includes(event.type) && c.durationMs > 0) {
-    seg = [{ id: ref, pos: Math.max(0, c.positionMs | 0), dur: c.durationMs | 0, at: Date.now() }, ...seg];
+    const prev = readSeg().find((e) => e.id === ref);
+    const pos = event.type === "started" && !(c.positionMs > 0) && prev ? prev.pos : Math.max(0, c.positionMs | 0);
+    seg = [{ id: ref, pos, dur: c.durationMs | 0, at: Date.now() }, ...seg];
   } else return null;
   kino.storage.set(SEG_KEY, JSON.stringify(seg.slice(0, SEG_MAX)));
   return null;
