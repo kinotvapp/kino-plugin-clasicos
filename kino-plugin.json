@@ -1,0 +1,42 @@
+{
+  "id": "kino-clasicos",
+  "name": "Kino Clásicos",
+  "version": "1.0.0",
+  "apiVersion": 37,
+  "entry": "plugin.js",
+  "icon": "icon.png",
+  "description": "Cine clásico y de dominio público de Wikimedia Commons: miles de películas con licencia libre, con subtítulos cuando existen, sin anuncios",
+  "author": "kinotvapp",
+  "hosts": [
+    "raw.githubusercontent.com",
+    "commons.wikimedia.org",
+    "upload.wikimedia.org"
+  ],
+  "capabilities": [
+    "catalog",
+    "storageLarge",
+    "search",
+    "home",
+    "browse",
+    "resolve",
+    "screen"
+  ],
+  "theme": {
+    "background": "#140A0C",
+    "surface": "#22121A",
+    "accent": "#E8B04A",
+    "onAccent": "#2A1603",
+    "highlight": "#F3E9E2"
+  },
+  "screen": {
+    "label": "Kino Clásicos",
+    "labelEn": "Kino Clásicos",
+    "icon": "movie",
+    "menuOpens": "screen",
+    "opensFrom": ["menu", "settings"],
+    "settingsButton": {
+      "label": "Abrir Kino Clásicos",
+      "labelEn": "Open Kino Clásicos"
+    }
+  }
+}
