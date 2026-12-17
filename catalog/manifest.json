@@ -1,8 +1,8 @@
 {
   "v": 1,
   "url": "https://raw.githubusercontent.com/kinotvapp/kino-plugin-clasicos/main/catalog/catalog.json.gz",
-  "sha256": "3d53ec59b7580ea3f62344907ed2bc03303422efc80bbc8ac479832012d1855a",
-  "bytes": 566818,
-  "count": 4262,
-  "builtAt": "2026-12-17T20:51:47.291Z"
+  "sha256": "761425d7e3a8907e8f9ee07a58632aef3677faedbf119cbfc99f5b6ebbe5b937",
+  "bytes": 572966,
+  "count": 4246,
+  "builtAt": "2026-12-17T21:08:13.493Z"
 }
