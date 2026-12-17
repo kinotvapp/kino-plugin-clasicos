@@ -140,3 +140,25 @@ test("icon.png is 512x512 with visible pixels", async () => {
   assert.equal(png.readUInt32BE(20), 512);
   assert.ok(r.pixels.some((v, i) => i % 4 === 3 && v > 0));
 });
+
+test("an expired import job is forgotten and a new import starts", async () => {
+  const { gz, manifest } = remote();
+  const m = mockKino({ native: true, routes: { [MURL]: manifest, [FURL]: gz } });
+  m.store.set("cat1j", JSON.stringify({ job: "old", sha: manifest.sha256 }));
+  let first = true;
+  const ok = kino.catalog.importStatus;
+  kino.catalog.importStatus = async (j) => { if (first) { first = false; throw Object.assign(new Error("nf"), { code: "not_found" }); } return ok(j); };
+  assert.deepEqual(await ensureCatalog(), { ready: true });
+  assert.equal(m.calls.importFile, 1);
+  assert.equal(m.store.get("cat1j"), undefined);
+});
+
+test("a gz that does not match the manifest count is not marked imported", async () => {
+  const { gz, manifest } = remote();
+  const m = mockKino({ routes: { [MURL]: { ...manifest, count: 99 }, [FURL]: gz } });
+  const r = await ensureCatalog();
+  assert.equal(r.ready, false);
+  assert.match(r.error, /no coincide/);
+  assert.equal(m.store.get("cat1"), undefined);
+  assert.ok(m.calls.fetch.some((u) => u.endsWith(`?sha=${manifest.sha256.slice(0, 12)}`)));
+});

@@ -23,7 +23,13 @@ async function nativeStep(m, end) {
     set(K.job, job);
   }
   for (;;) {
-    const st = await kino.catalog.importStatus(job.job);
+    let st;
+    try { st = await kino.catalog.importStatus(job.job); } catch (e) {
+      // an expired or unknown job (Kino keeps one 10 min): forget it and start over, next call if no time is left
+      kino.storage.remove(K.job);
+      if (Date.now() + 3000 > end) return { ready: false, progress: 0 };
+      return nativeStep(m, end);
+    }
     if (st.state === "done") {
       if (st.result && st.result.summary) set(K.summary, st.result.summary);
       kino.storage.remove(K.job);
@@ -45,10 +51,13 @@ async function fallbackStep(m, o, end) {
     part = { sha: m.sha256, pos: 0 };
     set(K.part, part);
   }
-  const r = await kino.fetch(m.url, { maxBytes: 2000000, timeoutMs: 15000 });
+  const r = await kino.fetch(`${m.url}?sha=${m.sha256.slice(0, 12)}`, { maxBytes: 2000000, timeoutMs: 15000 });
   if (!r.ok || r.truncated) throw new Error("catalog.json.gz no se pudo descargar entero");
   const file = JSON.parse(kino.crypto.gunzip(r.base64(), { inputEncoding: "base64" }));
   const items = file.upsert || [];
+  // a cached gz of another build next to this manifest: do not mark it imported, try again later
+  if (m.count != null && items.length !== m.count) { throw new Error("catalog.json.gz no coincide con el manifest"); }
+  if (Date.now() + 6000 > end) return { ready: false, progress: part.pos / (items.length || 1) };
   const size = Math.min(o.batch || BATCH, BATCH);
   let n = 0;
   while (part.pos < items.length && n < (o.maxBatches || Infinity) && (n === 0 || Date.now() + 2000 < end)) {
