@@ -210,20 +210,27 @@ async function ready() {
   const r = await ensureCatalog();
   return r.ready && summary();
 }
+var stored = () => kino.storage.get(K.sha) ? summary() : null;
 async function home(date = /* @__PURE__ */ new Date()) {
-  const s = await ready();
-  if (!s) return [{ id: "preparing", title: "Preparando el cat\xE1logo\u2026", items: [] }];
-  const L = lists(s, date), out = [];
-  for (const ref of HOME_REFS(s)) {
-    const l = L[ref];
-    if (!l || !l.ids.length) continue;
-    out.push({ id: ref, title: l.title, ref, items: await cards(l.ids.slice(0, ref === "row:tonight" ? 10 : 20)) });
+  const preparing = [{ id: "preparing", title: en() ? "Preparing the catalog\u2026" : "Preparando el cat\xE1logo\u2026", items: [] }];
+  try {
+    const s = await ready();
+    if (!s) return preparing;
+    const L = lists(s, date), out = [];
+    for (const ref of HOME_REFS(s)) {
+      const l = L[ref];
+      if (!l || !l.ids.length) continue;
+      out.push({ id: ref, title: l.title, ...ref === "row:week" ? {} : { ref }, items: await cards(l.ids.slice(0, ref === "row:tonight" ? 10 : 20)) });
+    }
+    return out;
+  } catch (e) {
+    if (typeof kino.log === "function") kino.log("home failed", String(e && e.message || e));
+    return preparing;
   }
-  return out;
 }
 async function browse(ref, cursor, date = /* @__PURE__ */ new Date()) {
   await null;
-  const s = await ready();
+  const s = stored();
   if (!s) throw kino.error("unavailable", "el cat\xE1logo se est\xE1 preparando");
   const l = lists(s, date)[ref];
   if (!l) throw kino.error("not_found", "esa fila ya no existe");
@@ -238,7 +245,7 @@ async function search(query) {
   const at = query && query.cursor ? Number(query.cursor) : 0;
   if (!q || !Number.isInteger(at) || at < 0) return [];
   try {
-    if (!await ready()) return [];
+    if (!stored()) return [];
     const page = await kino.catalog.search({ q, limit: PAGE, offset: at, order: "title" });
     const items = page.items.map((it) => toItem({ ...it.data || {}, id: it.id, title: it.title }));
     return { items, next: at + page.items.length < page.total ? String(at + page.items.length) : void 0 };

@@ -1,5 +1,6 @@
 // Kino's own exports over the catalog: home rows, search and "Ver más" pages.
 import { ensureCatalog, itemsOf, summary } from "./catalog.js";
+import { K } from "./constants.js";
 
 const PAGE = 24;
 const DAY = 86400000;
@@ -78,22 +79,31 @@ async function ready() {
   return r.ready && summary();
 }
 
+// search (15 s) and browse must not sync: only look at what home already imported.
+const stored = () => (kino.storage.get(K.sha) ? summary() : null);
+
 export async function home(date = new Date()) {
-  const s = await ready();
-  if (!s) return [{ id: "preparing", title: "Preparando el catálogo…", items: [] }];
-  const L = lists(s, date), out = [];
-  for (const ref of HOME_REFS(s)) {
-    const l = L[ref];
-    if (!l || !l.ids.length) continue;
-    // the week row is 3 cards and "Ver más" would repeat it; the others page on
-    out.push({ id: ref, title: l.title, ref, items: await cards(l.ids.slice(0, ref === "row:tonight" ? 10 : 20)) });
+  const preparing = [{ id: "preparing", title: en() ? "Preparing the catalog…" : "Preparando el catálogo…", items: [] }];
+  try {
+    const s = await ready();
+    if (!s) return preparing;
+    const L = lists(s, date), out = [];
+    for (const ref of HOME_REFS(s)) {
+      const l = L[ref];
+      if (!l || !l.ids.length) continue;
+      // the week row is 3 cards: no ref, so no "Ver más" that would repeat it
+      out.push({ id: ref, title: l.title, ...(ref === "row:week" ? {} : { ref }), items: await cards(l.ids.slice(0, ref === "row:tonight" ? 10 : 20)) });
+    }
+    return out;
+  } catch (e) {
+    if (typeof kino.log === "function") kino.log("home failed", String((e && e.message) || e));
+    return preparing;
   }
-  return out;
 }
 
 export async function browse(ref, cursor, date = new Date()) {
   await null; // the checks below may throw: never before the first await
-  const s = await ready();
+  const s = stored();
   if (!s) throw kino.error("unavailable", "el catálogo se está preparando");
   const l = lists(s, date)[ref];
   if (!l) throw kino.error("not_found", "esa fila ya no existe");
@@ -109,7 +119,7 @@ export async function search(query) {
   const at = query && query.cursor ? Number(query.cursor) : 0;
   if (!q || !Number.isInteger(at) || at < 0) return [];
   try {
-    if (!(await ready())) return [];
+    if (!stored()) return [];
     const page = await kino.catalog.search({ q, limit: PAGE, offset: at, order: "title" });
     const items = page.items.map((it) => toItem({ ...(it.data || {}), id: it.id, title: it.title }));
     return { items, next: at + page.items.length < page.total ? String(at + page.items.length) : undefined };

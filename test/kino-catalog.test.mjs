@@ -36,6 +36,7 @@ test("real catalog: home rows non-empty, refs browsable, cards well formed", asy
   }
   assert.equal(rows[0].items.length, 10);
   assert.equal(rows[1].items.length, 3);
+  assert.equal(rows[1].ref, undefined);
   const p = await browse(rows[2].ref, null, D);
   assert.equal(p.items.length, 24);
   assert.equal(p.next, "24");
@@ -56,6 +57,7 @@ test("daily and weekly picks are deterministic by date", () => {
 
 test("browse paging: decade, genre, director, tonight; bad refs and cursors", async () => {
   setup(real, realGz);
+  await home(D);
   const s = real.summary;
   const dec = s.decades.find((d) => d.ids.length > 24);
   const seen = [];
@@ -100,4 +102,21 @@ test("fixture summary: rows built, empty lists skipped, English titles", async (
   globalThis.kino.lang = "en-US";
   const en = await home(D);
   assert.ok(en[0].title.startsWith("Tonight"));
+});
+
+test("search and browse never sync: a hanging network does not stall them", async () => {
+  const m = mockKino({ routes: {} });
+  m.kino.fetch = () => new Promise(() => {}); // would hang forever
+  assert.deepEqual(await search({ q: "x" }), []);
+  await assert.rejects(browse("row:subs", null, D));
+  assert.equal(m.calls.fetch.length, 0);
+});
+
+test("home never throws and translates the notice", async () => {
+  const m = setup(fixture);
+  m.kino.catalog.get = async () => { throw new Error("db down"); };
+  const rows = await home(D);
+  assert.equal(rows[0].id, "preparing");
+  m.kino.lang = "en";
+  assert.equal((await home(D))[0].title, "Preparing the catalog…");
 });

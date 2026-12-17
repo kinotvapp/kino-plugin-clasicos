@@ -1,4 +1,4 @@
-// Kino Clásicos: core (catalog sync + resolve). Home, search, browse and the screen come in later tasks.
+// Kino Clásicos: core (catalog sync, resolve) and the exports; the screen is in later tasks.
 import { COMMONS_API } from "./constants.js";
 import { pickStreams } from "./streams.js";
 import { itemsOf } from "./catalog.js";
@@ -35,7 +35,6 @@ export async function resolve(ref) {
   return { ...first, ...(rest.length ? { alternatives: rest } : {}), subtitles: subtitlesOf(d), ...(secs ? { durationMs: Math.round(secs * 1000) } : {}) };
 }
 
-// Placeholders so the manifest's capabilities validate; Task 4 (screen) replaces them.
 export { home, search, browse } from "./kino-catalog.js";
 export async function screen() { return { state: {} }; }
 export async function screenEvent() { return { state: {} }; }
