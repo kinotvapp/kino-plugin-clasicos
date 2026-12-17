@@ -167,6 +167,100 @@ function weekly(s, date = /* @__PURE__ */ new Date()) {
   return out;
 }
 
+// src/kino-catalog.js
+var PAGE = 24;
+var en = () => String(kino.lang || "es").slice(0, 2) === "en";
+var pick = (o) => (o ? en() ? o.en || o.es : o.es || o.en : void 0) || void 0;
+function toItem(d) {
+  const title = pick(d.t) || d.title || d.id;
+  const mins = d.dur ? Math.min(1e3, Math.max(1, Math.round(d.dur / 60))) : void 0;
+  return {
+    id: d.id,
+    ref: d.id,
+    title: String(title).slice(0, 300),
+    kind: "movie",
+    year: d.y || void 0,
+    poster: d.img,
+    backdrop: d.bg,
+    overview: pick(d.desc),
+    runtimeMinutes: mins,
+    badges: (d.sub || []).includes("es") ? ["Subs ES"] : void 0
+  };
+}
+var cards = async (ids) => {
+  const byId = new Map((await itemsOf(ids)).map((d) => [d.id, d]));
+  return ids.map((i) => byId.get(i)).filter(Boolean).map(toItem);
+};
+var top = (list, n) => [...list || []].sort((a, b) => b.count - a.count).slice(0, n);
+function lists(s, date) {
+  const e = en(), L = {};
+  L["row:tonight"] = { title: e ? "Tonight's feature" : "Funci\xF3n de esta noche", ids: tonight(s, date).slice(0, 10) };
+  L["row:week"] = { title: e ? "This week's lineup" : "Cartelera de la semana", ids: weekly(s, date) };
+  L["row:subs"] = { title: e ? "With Spanish subtitles" : "Con subt\xEDtulos en espa\xF1ol", ids: s.subsEs || [] };
+  L["row:silent"] = { title: e ? "Silent cinema" : "Cine mudo", ids: s.silent || [] };
+  L["row:shorts"] = { title: e ? "Shorts" : "Cortos", ids: s.shorts || [] };
+  for (const d of s.decades || []) L[`decade:${d.key}`] = { title: e ? `${d.key}s` : `A\xF1os ${d.key}`, ids: d.ids };
+  for (const g of s.genres || []) L[`genre:${g.key}`] = { title: (e ? g.en : g.es) || g.key, ids: g.ids };
+  for (const d of s.directors || []) L[`director:${d.q}`] = { title: d.name, ids: d.ids };
+  return L;
+}
+var HOME_REFS = (s) => [
+  "row:tonight",
+  "row:week",
+  "row:subs",
+  "row:silent",
+  "row:shorts",
+  ...top(s.decades, 3).map((d) => `decade:${d.key}`),
+  ...top(s.genres, 3).map((g) => `genre:${g.key}`)
+];
+async function ready() {
+  const r = await ensureCatalog();
+  return r.ready && summary();
+}
+var stored = () => kino.storage.get(K.sha) ? summary() : null;
+async function home(date = /* @__PURE__ */ new Date()) {
+  const preparing = [{ id: "preparing", title: en() ? "Preparing the catalog\u2026" : "Preparando el cat\xE1logo\u2026", items: [] }];
+  try {
+    const s = await ready();
+    if (!s) return preparing;
+    const L = lists(s, date), out = [];
+    for (const ref of HOME_REFS(s)) {
+      const l = L[ref];
+      if (!l || !l.ids.length) continue;
+      out.push({ id: ref, title: l.title, ...ref === "row:week" ? {} : { ref }, items: await cards(l.ids.slice(0, ref === "row:tonight" ? 10 : 20)) });
+    }
+    return out;
+  } catch (e) {
+    if (typeof kino.log === "function") kino.log("home failed", String(e && e.message || e));
+    return preparing;
+  }
+}
+async function browse(ref, cursor, date = /* @__PURE__ */ new Date()) {
+  await null;
+  const s = stored();
+  if (!s) throw kino.error("unavailable", "el cat\xE1logo se est\xE1 preparando");
+  const l = lists(s, date)[ref];
+  if (!l) throw kino.error("not_found", "esa fila ya no existe");
+  const at = cursor ? Number(cursor) : 0;
+  if (!Number.isInteger(at) || at < 0) throw kino.error("not_found", "p\xE1gina inv\xE1lida");
+  const ids = ref === "row:tonight" ? tonight(s, date) : l.ids;
+  const end = at + PAGE;
+  return { items: await cards(ids.slice(at, end)), next: end < ids.length ? String(end) : void 0 };
+}
+async function search(query) {
+  const q = String(query && query.q || "").trim();
+  const at = query && query.cursor ? Number(query.cursor) : 0;
+  if (!q || !Number.isInteger(at) || at < 0) return [];
+  try {
+    if (!stored()) return [];
+    const page = await kino.catalog.search({ q, limit: PAGE, offset: at, order: "title" });
+    const items = page.items.map((it) => toItem({ ...it.data || {}, id: it.id, title: it.title }));
+    return { items, next: at + page.items.length < page.total ? String(at + page.items.length) : void 0 };
+  } catch (e) {
+    return [];
+  }
+}
+
 // src/art.js
 var SCRIM_DOWN = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAABACAYAAACECgX8AAACM0lEQVR42u3YoS4AAABFUUFhFDNBERRBUARFEBRBEQRFUARBERRBUARFEBRBEQRFUARBERRBUARFEBSBvZ8Q3k449yPuwPjwyAAAAADQLRkEAAAAumUADAEAAADdMgBGAQAAgG4ZAGMAAABAtwyACQAAAKBbBsAkAAAA0C0DYAoAAADolgEwDQAAAHTLAJgBAAAAumUAzAIAAADdMgDmAAAAgG4ZAPMAAABAtwyABQAAAKBbBsAiAAAA0C0DYAkAAADolgGwDAAAAHTLAFgBAAAAumUArAIAAADdMgDWAAAAgG4ZAOsAAABAtwyADQAAAKBbBsAmAAAA0C0DYAsAAADolgGwDQAAAHTLANgBAAAAumUA7AIAAADdMgD2AAAAgG4ZAPsAAABAtwyAAwAAAKBbBsAhAAAA0C0D4AgAAADolgFwDAAAAHTLADgBAAAAumUAnAIAAADdMgDOAAAAgG4ZAOcAAABAtwyACwAAAKBbBsAlAAAA0C0D4AoAAADolgFwDQAAAHTLALgBAAAAumUA3AIAAADdMgDuAAAAgG4ZAPcAAABAtwyABwAAAKBbBsAjAAAA0C0D4AkAAADolgHwDAAAAHTLAHgBAAAAumUAvAIAAADdMgDeAAAAgG4ZAO8AAABAtwyADwAAAKBbBsAnAAAA0C0D4AsAAADolgHwDQAAAHTLAPgBAAAAumUA/AIAAADdDAAAAAAwAAAAAAADAAAAADAAAAAAAAMAAAAA+Cd/bLCWfoS60BcAAAAASUVORK5CYII=";
 var SCRIM_TOP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAABACAYAAACECgX8AAACLklEQVR42u3Y7UYeAAAG0IjoQ8RLJCIiJkZEJCIiEhERiRERExERMyIiEhFjJCIiusE8t/E4P85NnKHB2MQXAAAA0G1oMDbxCQAAAHRLAHwAAAAA3RIA7wAAAEC3BMAbAAAA0C0B8AoAAAB0SwC8AAAAAN0SAP8BAACAbgmAfwAAAEC3BMAzAAAA0C0B8AQAAAB0SwA8AgAAAN0SAA8AAABAtwTAPQAAANAtAXAHAAAAdEsA3AIAAADdEgA3AAAAQLcEwF8AAACgWwLgDwAAANAtAXANAAAAdEsAXAEAAADdEgCXAAAAQLcEwAUAAADQLQFwDgAAAHRLAPwGAAAAuiUAzgAAAIBuCYBTAAAAoFsC4AQAAADolgD4BQAAAHRLABwDAAAA3RIARwAAAEC3BMAhAAAA0C0BcAAAAAB0SwDsAwAAAN0SAHsAAABAtwTALgAAANAtAbADAAAAdEsAbAMAAADdEgBbAAAAQLcEwCYAAADQLQGwAQAAAHRLAKwDAAAA3RIAawAAAEC3BMAqAAAA0C0BsAIAAAB0SwAsAwAAAN0SAD8BAACAbgmAJQAAAKBbAuAHAAAA0C0BsAgAAAB0SwAsAAAAAN0SAPMAAABAtwTAHAAAANAtATALAAAAdEsAzAAAAADdEgDTAAAAQLcEwAAAAADolgCYAgAAALolACYBAACAbgmAcQAAAKBbAmAUAAAA6JYAGAEAAAC6JQCGAQAAgG4JAAAAAKDcNzDiX66bh0/vAAAAAElFTkSuQmCC";
@@ -175,15 +269,15 @@ var SCRIM_TOP = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAABACAYAAACEC
 var SCALE = [0, 4, 8, 12, 16, 24, 32, 48];
 var upScale = (n) => SCALE.find((v) => v >= n) ?? SCALE[SCALE.length - 1];
 var FILL = { top: 0, left: 0, right: 0, bottom: 0 };
-var txt = (key, es, en, extra) => ({ type: "Text", key, text: es, textEn: en == null ? es : en, ...extra });
+var txt = (key, es, en2, extra) => ({ type: "Text", key, text: es, textEn: en2 == null ? es : en2, ...extra });
 var pic = (key, data, size, alt, altEn) => ({ type: "Image", key, url: data, width: size, height: size, aspect: "1:1", fit: "contain", alt, altEn });
-var head = (key, es, en, link) => ({
+var head = (key, es, en2, link) => ({
   type: "Row",
   key,
   crossAxisAlignment: "center",
   padding: { x: 16, top: 24, bottom: 12 },
   children: [
-    txt(key + "-t", es, en, { style: "h3", bold: true, flex: 1 }),
+    txt(key + "-t", es, en2, { style: "h3", bold: true, flex: 1 }),
     ...link ? [{ type: "TextButton", key: key + "-l", labelText: "Ver todo", labelTextEn: "See all", onPressed: link }] : []
   ]
 });
@@ -199,18 +293,18 @@ var count = (n, sep) => String(n | 0).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 var genreNames = (sum) => Object.fromEntries((sum && sum.genres || []).map((g) => [g.key, [g.es, g.en || g.es]]));
 function metaLine(d, names, { silent = true } = {}) {
   const g = (d.g || []).map((k) => names[k]).find(Boolean);
-  const bits = (en) => [d.y, d.d && d.d[0], g && g[en ? 1 : 0], silent && d.sil ? en ? "Silent" : "Muda" : "", dur(d.dur)].filter(Boolean).join(" \xB7 ");
+  const bits = (en2) => [d.y, d.d && d.d[0], g && g[en2 ? 1 : 0], silent && d.sil ? en2 ? "Silent" : "Muda" : "", dur(d.dur)].filter(Boolean).join(" \xB7 ");
   return [bits(false), bits(true)];
 }
 var openFilm = (id) => ({ event: "film", arg: id });
 var playGo = (d) => ({ go: { play: { ref: d.id, kind: "movie", id: d.id, title: String(titleEs(d)).slice(0, 200) } } });
-var tag = (key, es, en, gold) => ({
+var tag = (key, es, en2, gold) => ({
   type: "Row",
   key,
   padding: { x: 8, y: 4 },
   borderRadius: "small",
   background: gold ? "primaryContainer" : "surfaceVariant",
-  children: [txt(key + "-t", es, en, { style: "label", bold: true, color: gold ? "primary" : "muted" })]
+  children: [txt(key + "-t", es, en2, { style: "label", bold: true, color: gold ? "primary" : "muted" })]
 });
 var scrimDown = (key, height) => ({ type: "Image", key, url: SCRIM_DOWN, fit: "cover", alt: "", altEn: "", positioned: { left: 0, right: 0, bottom: 0, height } });
 var picOf = (d, wide) => wide ? d.bg || d.img : d.img || d.bg;
@@ -296,12 +390,12 @@ var tags = (key, d) => {
     ]
   };
 };
-var brand = (top) => ({
+var brand = (top2) => ({
   type: "Row",
   key: "brand",
   gap: 4,
   crossAxisAlignment: "center",
-  positioned: { top: top + 12, left: 16, right: 80 },
+  positioned: { top: top2 + 12, left: 16, right: 80 },
   children: [
     txt("brand-k", "Kino", "Kino", { style: "h4", bold: true }),
     txt("brand-c", "Cl\xE1sicos", "Cl\xE1sicos", { style: "h4", bold: true, color: "primary" })
@@ -593,18 +687,18 @@ function buscarNodes(s, found) {
 function listaNodes(mine, total, from, prev, next) {
   if (!total) return [{ type: "emptyState", key: "lEmpty", icon: "bookmark", title: "Tu lista est\xE1 vac\xEDa", titleEn: "Your list is empty", text: "Toca \xABMi lista\xBB en una pel\xEDcula para guardarla aqu\xED.", textEn: "Tap \xABMy list\xBB on a film to keep it here." }];
   const range = prev || next ? ` \xB7 ${from + 1}\u2013${from + mine.length}` : "";
-  const btn = (key, es, en, arg) => ({ type: "Button", key, labelText: es, labelTextEn: en, variant: "secondary", onPressed: { event: "listaPage", arg } });
+  const btn = (key, es, en2, arg) => ({ type: "Button", key, labelText: es, labelTextEn: en2, variant: "secondary", onPressed: { event: "listaPage", arg } });
   return [
     txt("lCount", `${total} pel\xEDculas${range}`, `${total} films${range}`, { style: "caption", color: "muted", padding: { x: 16, y: 8 } }),
     grid("ml", mine),
     ...prev || next ? [{ type: "Row", key: "lPages", padding: 16, gap: 8, mainAxisAlignment: "center", children: [...prev ? [btn("lPrev", "Anteriores", "Previous", "prev")] : [], ...next ? [btn("lNext", "Siguientes", "Next", "next")] : []] }] : []
   ];
 }
-var fact = (key, es, en, ves, ven) => ({
+var fact = (key, es, en2, ves, ven) => ({
   type: "Row",
   key,
   gap: 12,
-  children: [txt(key + "-k", es, en, { style: "caption", color: "muted", width: 96 }), txt(key + "-v", ves, ven == null ? ves : ven, { style: "caption", flex: 1 })]
+  children: [txt(key + "-k", es, en2, { style: "caption", color: "muted", width: 96 }), txt(key + "-v", ves, ven == null ? ves : ven, { style: "caption", flex: 1 })]
 });
 function filmNodes(d, x) {
   const [mes, men] = metaLine(d, x.names);
@@ -771,7 +865,7 @@ var SEG_KEY = "seg1";
 var PIN_KEY = "pin1";
 var LIST_MAX = 1e3;
 var SEG_MAX = 12;
-var PAGE = 48;
+var PAGE2 = 48;
 var FOUND_MAX = 48;
 var ID = /^Q\d{1,12}$/;
 var readJson = (k, dflt) => {
@@ -788,7 +882,7 @@ var ctxOf = ({ device, insets, caps }) => {
   const tv = device === "tv";
   return { tv, immersive: !tv && Array.isArray(caps) && caps.includes("immersive"), top: (insets && insets.top) | 0, bottom: (insets && insets.bottom) | 0 };
 };
-var ready = () => !!(summary() && kino.storage.get(K.sha));
+var ready2 = () => !!(summary() && kino.storage.get(K.sha));
 var byIds = async (ids) => {
   const got = new Map((await itemsOf([...new Set(ids)])).map((d) => [d.id, d]));
   return (list) => list.map((i) => got.get(i)).filter(Boolean);
@@ -797,7 +891,7 @@ var decadeIds = (sum, dec) => (sum.decades || []).filter((d) => dec === "later" 
 async function screen(ctx) {
   const s = ctx.state && typeof ctx.state === "object" ? ctx.state : {};
   const x = ctxOf(ctx);
-  if (!ready()) return frame(x, preparingNodes(s.prep), { prep: true, every: s.prep && s.prep.error ? void 0 : { ms: 1e3, event: "prep" } });
+  if (!ready2()) return frame(x, preparingNodes(s.prep), { prep: true, every: s.prep && s.prep.error ? void 0 : { ms: 1e3, event: "prep" } });
   const sum = summary();
   const mine = readList();
   const page = { ...x, sum, names: genreNames(sum), mine: new Set(mine) };
@@ -808,21 +902,21 @@ async function screen(ctx) {
   }
   if (nav === "buscar") {
     const ids = Array.isArray(s.found) ? s.found.filter((i) => ID.test(i)) : [];
-    const pick2 = await byIds(ids);
-    return frame(x, buscarNodes(s, pick2(ids)), { nav });
+    const pick3 = await byIds(ids);
+    return frame(x, buscarNodes(s, pick3(ids)), { nav });
   }
   if (nav === "milista") {
-    const last = Math.max(0, Math.ceil(mine.length / PAGE) - 1), lp = Math.min(Math.max(0, s.lp | 0), last);
-    const shown = mine.slice(lp * PAGE, lp * PAGE + PAGE);
-    const pick2 = await byIds(shown);
-    return frame(x, listaNodes(pick2(shown), mine.length, lp * PAGE, lp > 0, lp < last), { nav });
+    const last = Math.max(0, Math.ceil(mine.length / PAGE2) - 1), lp = Math.min(Math.max(0, s.lp | 0), last);
+    const shown = mine.slice(lp * PAGE2, lp * PAGE2 + PAGE2);
+    const pick3 = await byIds(shown);
+    return frame(x, listaNodes(pick3(shown), mine.length, lp * PAGE2, lp > 0, lp < last), { nav });
   }
   const dec = DECADES.includes(s.dec) ? s.dec : "1920";
   const heroId = tonight(sum)[0];
   const weekIds = weekly(sum);
   const seg = readSeg().filter((e) => e.pos > 0 && e.pos < e.dur).slice(0, 3);
   const decIds = decadeIds(sum, dec).slice(0, 12);
-  const pick = await byIds([...heroId ? [heroId] : [], ...weekIds, ...seg.map((e) => e.id), ...decIds]);
+  const pick2 = await byIds([...heroId ? [heroId] : [], ...weekIds, ...seg.map((e) => e.id), ...decIds]);
   let pin = false;
   try {
     pin = !x.tv && kino.storage.get(PIN_KEY) !== "1";
@@ -833,17 +927,17 @@ async function screen(ctx) {
     ...page,
     dec,
     pin,
-    hero: heroId ? pick([heroId])[0] : null,
-    week: pick(weekIds),
-    cont: seg.map((e) => ({ ...e, d: pick([e.id])[0] })).filter((c) => c.d),
-    decade: pick(decIds)
+    hero: heroId ? pick2([heroId])[0] : null,
+    week: pick2(weekIds),
+    cont: seg.map((e) => ({ ...e, d: pick2([e.id])[0] })).filter((c) => c.d),
+    decade: pick2(decIds)
   }), { nav });
 }
 async function prepStep(s) {
   const r = await ensureCatalog();
   return { state: { ...s, prep: r.ready ? null : { progress: r.progress || 0, error: r.error ? String(r.error).slice(0, 200) : "" } } };
 }
-async function search(s, q) {
+async function search2(s, q) {
   q = String(q || "").trim().slice(0, 200);
   if (!q) return { state: { ...s, q: "", found: [] } };
   const page = await kino.catalog.search({ q, limit: FOUND_MAX });
@@ -861,7 +955,7 @@ async function screenEvent(ev) {
   const s = ev.state && typeof ev.state === "object" ? ev.state : {};
   const name = ev.name;
   const arg = ev.arg != null ? ev.arg : ev.value;
-  if (name === "open" || name === "prep") return ready() && name === "prep" ? { state: { ...s, prep: null } } : prepStep(s);
+  if (name === "open" || name === "prep") return ready2() && name === "prep" ? { state: { ...s, prep: null } } : prepStep(s);
   if (name === "nav") {
     const nav = NAVS.includes(String(arg)) ? String(arg) : "sala";
     return { state: { ...s, nav, view: "main", lp: 0 } };
@@ -875,13 +969,13 @@ async function screenEvent(ev) {
     return { state: { ...s, rev: ((s.rev | 0) + 1) % 1e3 } };
   }
   if (name === "listaPage") {
-    const last = Math.max(0, Math.ceil(readList().length / PAGE) - 1);
+    const last = Math.max(0, Math.ceil(readList().length / PAGE2) - 1);
     return { state: { ...s, lp: Math.min(last, Math.max(0, (s.lp | 0) + (arg === "prev" ? -1 : 1))) } };
   }
   if (name === "search") {
     const q = ev.value != null ? ev.value : (ev.values || {}).q != null ? ev.values.q : (s.inputs || {}).q;
     try {
-      return await search(s, q);
+      return await search2(s, q);
     } catch {
       return { state: { ...s, q: String(q || ""), found: [] } };
     }
@@ -932,15 +1026,6 @@ async function resolve(ref) {
   const secs = d.dur || duration;
   return { ...first, ...rest.length ? { alternatives: rest } : {}, subtitles: subtitlesOf(d), ...secs ? { durationMs: Math.round(secs * 1e3) } : {} };
 }
-async function home() {
-  return [];
-}
-async function search2() {
-  return [];
-}
-async function browse() {
-  return { items: [] };
-}
 export {
   browse,
   ensureCatalog,
@@ -950,7 +1035,7 @@ export {
   resolve,
   screen,
   screenEvent,
-  search2 as search,
+  search,
   subtitlesOf,
   summary
 };

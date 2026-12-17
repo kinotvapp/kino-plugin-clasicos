@@ -7,6 +7,7 @@ export function mockKino({ routes = {}, native = false, nativeStatus = null } = 
   const kino = {
     lang: "es", device: "phone",
     sleep: async () => {},
+    error: (code, message) => Object.assign(new Error(message), { code }),
     storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => { store.set(k, v); }, remove: (k) => { store.delete(k); } },
     fetch: async (url) => {
       calls.fetch.push(url);
@@ -26,6 +27,7 @@ export function mockKino({ routes = {}, native = false, nativeStatus = null } = 
         const fold = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const words = fold(q).split(/\s+/).filter(Boolean);
         const hits = [...cat.values()].filter((i) => words.every((w) => fold(i.title).includes(w)));
+        hits.sort((a, b) => a.title.localeCompare(b.title));
         return { items: hits.slice(offset, offset + limit), total: hits.length };
       },
     },
