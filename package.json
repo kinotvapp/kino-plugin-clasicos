@@ -1,0 +1,10 @@
+{
+  "name": "kino-plugin-clasicos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "catalog": "node scripts/build-catalog.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

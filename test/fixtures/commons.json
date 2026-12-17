@@ -1,0 +1,15 @@
+{
+  "pd": { "License": { "value": "pd" }, "LicenseShortName": { "value": "Public domain" } },
+  "cc0": { "License": { "value": "cc0" }, "LicenseShortName": { "value": "CC0" } },
+  "by": { "License": { "value": "cc-by-3.0" }, "LicenseShortName": { "value": "CC BY 3.0" } },
+  "bysa": { "License": { "value": "cc-by-sa-4.0" }, "LicenseShortName": { "value": "CC BY-SA 4.0" } },
+  "nc": { "License": { "value": "cc-by-nc-3.0" }, "LicenseShortName": { "value": "CC BY-NC 3.0" } },
+  "nd": { "License": { "value": "cc-by-nd-4.0" }, "LicenseShortName": { "value": "CC BY-ND 4.0" } },
+  "unknown": { "LicenseShortName": { "value": "All rights reserved" } },
+  "derivatives": [
+    { "src": "https://upload.wikimedia.org/x.1080p.vp9.webm", "type": "video/webm; codecs=\"vp9, opus\"", "transcodekey": "1080p.vp9.webm", "width": 1440, "height": 1080 },
+    { "src": "https://upload.wikimedia.org/x.480p.vp9.webm", "type": "video/webm; codecs=\"vp9, opus\"", "transcodekey": "480p.vp9.webm", "width": 640, "height": 480 },
+    { "src": "https://upload.wikimedia.org/x.360p.mpeg4.mov", "type": "video/quicktime; codecs=\"mp4v\"", "transcodekey": "360p.mpeg4.mov", "width": 480, "height": 360 },
+    { "src": "https://upload.wikimedia.org/x.240p.vp9.webm", "type": "video/webm", "transcodekey": "240p.vp9.webm", "width": 320, "height": 240 }
+  ]
+}
