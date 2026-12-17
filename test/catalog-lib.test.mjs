@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { licenceOk, cleanText, genreKey, buildSummary, pickStreams } from '../scripts/catalog-lib.mjs';
+import { isTrailer, licenceOk, cleanText, genreKey, buildSummary, pickStreams } from '../scripts/catalog-lib.mjs';
 import { streamOrder, isPlayable, hasAudio } from '../src/streams.js';
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/commons.json', import.meta.url), 'utf8'));
@@ -62,4 +62,13 @@ test('buildSummary', () => {
   assert.deepEqual(s.genres.map((g) => g.key), ['drama']);
   for (const k of ['featured', 'shorts', 'subsEs', 'silent']) assert.ok(s[k].length > 0, k);
   assert.ok(Buffer.byteLength(JSON.stringify(s)) < 262144);
+});
+
+test('trailers are detected and never featured', () => {
+  for (const n of ['Citizen Kane Trailer (1940).webm', 'Eraserhead (1977) - Trailer', 'Teaser', 'Avance de X', 'Tráiler']) assert.equal(isTrailer(n), true, n);
+  assert.equal(isTrailer('Trailers of the West.webm') , false);
+  assert.equal(isTrailer('Nosferatu.webm', 'Nosferatu'), false);
+  const mk = (n, title, f) => ({ id: 'Q' + n, title, data: { f, t: { en: title }, dur: 5400, y: 1940 } });
+  const s = buildSummary([mk(1, 'Citizen Kane Trailer', 'CK Trailer.webm'), mk(2, 'Film', 'Film.webm'), mk(3, 'Other', 'Other - Teaser.webm')]);
+  assert.deepEqual(s.featured, ['Q2']);
 });

@@ -36,6 +36,9 @@ export function cleanText(html, max = 300) {
   return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t;
 }
 
+/** Trailers, teasers and the like are not films: out of the whole catalog. */
+export const isTrailer = (...names) => names.some((n) => /\b(trailer|tráiler|teaser|avance)\b/i.test(String(n ?? "")));
+
 const byId = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const nid = (id) => +String(id).slice(1);
 
@@ -44,11 +47,12 @@ export function buildSummary(items, today = new Date().toISOString(), dirImgs = 
   const ids = (arr) => arr.map((i) => i.id);
   const sorted = [...items].sort((a, b) => nid(a.id) - nid(b.id));
   const subEs = (i) => (d(i).sub || []).includes('es');
-  const feature = sorted.filter((i) => (d(i).dur || 0) >= 3600);
+  const trailer = (i) => isTrailer(i.title, d(i).f, d(i).t?.es, d(i).t?.en);
+  const feature = sorted.filter((i) => !trailer(i) && (d(i).dur || 0) >= 3600);
   const rank = (i) => (subEs(i) ? 0 : 2) + (d(i).bg ? 0 : 1);
   const pool = [...feature].sort((a, b) => rank(a) - rank(b) || nid(a.id) - nid(b.id));
   if (pool.length < 60) { // too few feature-length films: fill with the longest remaining
-    const rest = sorted.filter((i) => !pool.includes(i)).sort((a, b) => (d(b).dur || 0) - (d(a).dur || 0) || nid(a.id) - nid(b.id));
+    const rest = sorted.filter((i) => !pool.includes(i) && !trailer(i)).sort((a, b) => (d(b).dur || 0) - (d(a).dur || 0) || nid(a.id) - nid(b.id));
     pool.push(...rest.slice(0, 60 - pool.length));
   }
   const featured = ids(pool.slice(0, 120));

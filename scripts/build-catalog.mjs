@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { cleanText, licenceOk, genreKey, GENRE_QIDS, buildSummary } from './catalog-lib.mjs';
+import { cleanText, licenceOk, genreKey, GENRE_QIDS, buildSummary, isTrailer } from './catalog-lib.mjs';
 import { pickStreams, isPlayable, hasAudio } from '../src/streams.js';
 
 const UA = 'KinoClasicos/1.0 (https://github.com/kinotvapp/kino-plugin-clasicos)';
@@ -93,10 +93,12 @@ for (const [i, ch] of chunks(titles, 50).entries()) {
 }
 
 const items = [];
+let trailers = 0;
 const licCount = {};
 const accepted = [];
 for (const f of films.values()) {
   const vi = cinfo.get('File:' + f.file);
+  if (isTrailer(f.file, f.tes, f.ten)) { trailers++; continue; }
   if (!vi) { rejected.missing++; continue; }
   if (!licenceOk(vi.extmetadata)) { rejected.licence++; continue; }
   const streams = pickStreams(vi.derivatives, { url: vi.url?.replace(/\?.*$/, ''), mime: vi.mime, width: vi.width, height: vi.height });
@@ -164,7 +166,7 @@ writeFileSync(new URL('catalog.json.gz', OUT), gz);
 const manifest = { v: 1, url: 'https://raw.githubusercontent.com/kinotvapp/kino-plugin-clasicos/main/catalog/catalog.json.gz', sha256: createHash('sha256').update(gz).digest('hex'), bytes: gz.length, count: items.length, builtAt };
 writeFileSync(new URL('manifest.json', OUT), JSON.stringify(manifest, null, 2) + '\n');
 const stats = {
-  sparqlFilms, accepted: items.length, rejected, subEs: summary.subsEs.length, silent: summary.silent.length, gzBytes: gz.length,
+  sparqlFilms, accepted: items.length, rejected, trailers, subEs: summary.subsEs.length, silent: summary.silent.length, gzBytes: gz.length,
   summaryBytes: Buffer.byteLength(JSON.stringify(summary)), licences: licCount, seconds: Math.round((Date.now() - t0) / 1000),
 };
 console.log(JSON.stringify(stats, null, 1));
