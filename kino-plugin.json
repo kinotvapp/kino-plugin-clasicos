@@ -33,10 +33,17 @@
     "labelEn": "Kino Clásicos",
     "icon": "movie",
     "menuOpens": "screen",
-    "opensFrom": ["menu", "settings"],
+    "opensFrom": [
+      "menu",
+      "settings"
+    ],
     "settingsButton": {
       "label": "Abrir Kino Clásicos",
       "labelEn": "Open Kino Clásicos"
     }
+  },
+  "signature": {
+    "authorKey": "82b87b938e0a95b142467c815a8823cb54310a13a828c3c4c77b1eda43294ae6",
+    "value": "9d7115692e34930baf5bf76ed6993ce5f88425d842561fd330ba6960aff25ed5426846a005f577d50e08cada6afcf9dddc323491a8860b32e5b49cc46fa3fa0c"
   }
 }
