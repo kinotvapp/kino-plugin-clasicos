@@ -275,3 +275,25 @@ test("preparing bar is indeterminate when progress is unknown", async () => {
   assert.equal("value" in mk(undefined), false);
   assert.equal(mk({ progress: 0.4 }).value, 0.4);
 });
+
+test("open and prep wait at most 4 s on a running import; the timer carries on", async () => {
+  const MURL = "https://raw.githubusercontent.com/kinotvapp/kino-plugin-clasicos/main/catalog/manifest.json";
+  const FURL = "https://raw.githubusercontent.com/kinotvapp/kino-plugin-clasicos/main/catalog/catalog.json.gz";
+  const gz = gzipSync(JSON.stringify({ v: 1, upsert: file.upsert.slice(0, 3), remove: [], summary: sum }));
+  const m = mockKino({ native: true, routes: { [MURL]: { v: 1, url: FURL, sha256: "a".repeat(64), count: 3 }, [FURL]: gz } });
+  m.kino.catalog.importStatus = async () => ({ state: "running", phase: "write" });
+  const real = Date.now, t0 = real();
+  let off = 0;
+  Date.now = () => t0 + off;
+  m.kino.sleep = async (ms) => { off += ms; };
+  try {
+    for (const name of ["open", "prep"]) {
+      const before = off;
+      const s = await ev({}, name);
+      assert.ok(off - before <= 4000, `${name} ${off - before}`);
+      assert.equal(s.prep.error, "");
+    }
+  } finally { Date.now = real; }
+  const t = await P.screen({ state: { prep: { progress: 0, error: "" } }, ...PHONE_IMM });
+  assert.deepEqual(t.every, { ms: 1000, event: "prep" });
+});

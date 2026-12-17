@@ -1,0 +1,25 @@
+{
+  "adult": [
+    { "q": "Q579826", "tes": "Una Aventura Muy Caliente", "des": "película de 1978 dirigida por Jim Clark", "den": "1978 film directed by Jim Clark" },
+    { "q": "Q1324607", "tes": "El Sartorio", "des": "película pornográfica argentina de 1907", "den": "1907 film" },
+    { "q": "Q3234304", "ten": "A Free Ride", "den": "stag film (ca. 1915)" },
+    { "q": "Q100423885", "ten": "Tea Time", "den": "1925 pornographic film" },
+    { "q": "Q125189342", "ten": "Woman-Hungry Workshop", "den": "short porn film from 1921" },
+    { "q": "Q125190686", "ten": "The Voyeuse", "den": "short porn film from 1924" },
+    { "q": "Q110455498", "ten": "Der Traum des Weidmannes", "den": "1906 (or 1907) erotic film by Johann Schwarzer" },
+    { "q": "Q1", "ten": "Película erótica", "den": "1960 film" },
+    { "q": "Q2", "ten": "Hardcore Nights", "den": "1970 film" },
+    { "q": "Q3", "ten": "Sex Kittens", "den": "1968 sexploitation film" }
+  ],
+  "adultWikidata": ["Q579826"],
+  "clean": [
+    { "q": "Q4", "tes": "Nosferatu", "ten": "Nosferatu", "des": "película alemana de 1922", "den": "1922 film by F. W. Murnau" },
+    { "q": "Q5", "ten": "Stagecoach", "den": "1939 film by John Ford" },
+    { "q": "Q6", "ten": "The Kid", "den": "1921 silent comedy" }
+  ],
+  "files": [
+    { "file": "Film (excerpt).webm", "vi": { "duration": 300.5, "height": 1080 } },
+    { "file": "Film.webm", "vi": { "duration": 5400.2, "height": 480 } },
+    { "file": "Film 720.webm", "vi": { "duration": 5400.2, "height": 720 } }
+  ]
+}

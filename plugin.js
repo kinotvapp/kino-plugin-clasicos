@@ -9,6 +9,7 @@ var __export = (target, all) => {
 var REPO_RAW = "https://raw.githubusercontent.com/kinotvapp/kino-plugin-clasicos/main/catalog";
 var MANIFEST_URL = `${REPO_RAW}/manifest.json`;
 var COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+var UA = "KinoClasicos/1.0 (https://github.com/kinotvapp/kino-plugin-clasicos)";
 var K = { sha: "cat1", part: "cat1p", job: "cat1j", checked: "cat1t", summary: "cat1s" };
 var BATCH = 500;
 var BUDGET_MS = 15e3;
@@ -37,8 +38,9 @@ var json = (k) => {
   }
 };
 var nativeOn = () => !!kino.catalog && typeof kino.catalog.importFile === "function";
-async function remoteManifest() {
-  const r = await kino.fetch(MANIFEST_URL, { maxBytes: 2e4, timeoutMs: 8e3 });
+var left = (end, most = 3e4) => Math.max(1e3, Math.min(most, end - Date.now()));
+async function remoteManifest(end) {
+  const r = await kino.fetch(MANIFEST_URL, { maxBytes: 2e4, timeoutMs: left(end, 8e3) });
   if (!r.ok) throw new Error(`manifest ${r.status}`);
   const m = r.json();
   if (!m || !m.sha256 || !m.url) throw new Error("manifest sin sha256/url");
@@ -47,6 +49,10 @@ async function remoteManifest() {
 async function nativeStep(m, end) {
   let job = json(K.job);
   if (!job || job.sha !== m.sha256) {
+    if (get(K.sha) || job) {
+      await kino.catalog.clear();
+      kino.storage.remove(K.sha);
+    }
     const r = await kino.catalog.importFile({ url: m.url, sha256: m.sha256, gzip: true });
     job = { job: r.job, sha: m.sha256 };
     set(K.job, job);
@@ -82,14 +88,14 @@ async function fallbackStep(m, o, end) {
     part = { sha: m.sha256, pos: 0 };
     set(K.part, part);
   }
-  const r = await kino.fetch(`${m.url}?sha=${m.sha256.slice(0, 12)}`, { maxBytes: 2e6, timeoutMs: 15e3 });
+  const r = await kino.fetch(`${m.url}?sha=${m.sha256.slice(0, 12)}`, { maxBytes: 2e6, timeoutMs: left(end) });
   if (!r.ok || r.truncated) throw new Error("catalog.json.gz no se pudo descargar entero");
   const file = JSON.parse(kino.crypto.gunzip(r.base64(), { inputEncoding: "base64" }));
   const items = file.upsert || [];
   if (m.count != null && items.length !== m.count) {
     throw new Error("catalog.json.gz no coincide con el manifest");
   }
-  if (Date.now() + 6e3 > end) return { ready: false, progress: part.pos / (items.length || 1) };
+  if (Date.now() + 1e3 > end) return { ready: false, progress: part.pos / (items.length || 1) };
   const size = Math.min(o.batch || BATCH, BATCH);
   let n = 0;
   while (part.pos < items.length && n < (o.maxBatches || Infinity) && (n === 0 || Date.now() + 2e3 < end)) {
@@ -107,10 +113,10 @@ async function fallbackStep(m, o, end) {
 async function ensureCatalog(o = {}) {
   const end = Date.now() + (o.budgetMs || BUDGET_MS);
   const have = get(K.sha);
-  if (have && Date.now() - Number(get(K.checked) || 0) < RECHECK_MS) return { ready: true };
+  if (have && !get(K.job) && Date.now() - Number(get(K.checked) || 0) < RECHECK_MS) return { ready: true };
   let m;
   try {
-    m = await remoteManifest();
+    m = await remoteManifest(end);
   } catch (e) {
     return have ? { ready: true } : { ready: false, progress: 0, error: String(e.message || e) };
   }
@@ -171,6 +177,7 @@ function weekly(s, date = /* @__PURE__ */ new Date()) {
 var PAGE = 24;
 var en = () => String(kino.lang || "es").slice(0, 2) === "en";
 var pick = (o) => (o ? en() ? o.en || o.es : o.es || o.en : void 0) || void 0;
+var credit = (d) => d.lic ? `${en() ? "License" : "Licencia"}: ${d.lic}${d.by ? " \xB7 " + String(d.by).slice(0, 80) : ""}` : "";
 function toItem(d) {
   const title = pick(d.t) || d.title || d.id;
   const mins = d.dur ? Math.min(1e3, Math.max(1, Math.round(d.dur / 60))) : void 0;
@@ -182,7 +189,7 @@ function toItem(d) {
     year: d.y || void 0,
     poster: d.img,
     backdrop: d.bg,
-    overview: pick(d.desc),
+    overview: [pick(d.desc), credit(d)].filter(Boolean).join("\n") || void 0,
     runtimeMinutes: mins,
     badges: (d.sub || []).includes("es") ? ["Subs ES"] : void 0
   };
@@ -217,7 +224,7 @@ var HOME_REFS = (s) => [
   ...top(s.genres, 3).map((g) => `genre:${g.key}`)
 ];
 async function ready() {
-  const r = await ensureCatalog();
+  const r = await ensureCatalog({ budgetMs: 12e3 });
   return r.ready && summary();
 }
 var stored = () => kino.storage.get(K.sha) ? summary() : null;
@@ -432,7 +439,7 @@ function hero(d, x) {
   };
 }
 function contRow(c, i) {
-  const d = c.d, left = Math.max(0, (c.dur - c.pos) / 1e3);
+  const d = c.d, left2 = Math.max(0, (c.dur - c.pos) / 1e3);
   return {
     type: "Row",
     key: "cv" + i,
@@ -459,7 +466,7 @@ function contRow(c, i) {
             crossAxisAlignment: "center",
             children: [
               pic("cvk" + i, clock, 16, "", ""),
-              txt("cvq" + i, `Quedan ${dur(left) || "1 min"}`, `${dur(left) || "1 min"} left`, { style: "caption", color: "muted" })
+              txt("cvq" + i, `Quedan ${dur(left2) || "1 min"}`, `${dur(left2) || "1 min"} left`, { style: "caption", color: "muted" })
             ]
           }
         ]
@@ -698,7 +705,7 @@ function buscarNodes(s, found) {
     }]
   };
   if (!s.q) return [box, { type: "emptyState", key: "qHint", icon: "search", title: "Busca una pel\xEDcula", titleEn: "Find a film", text: "Miles de cl\xE1sicos de dominio p\xFAblico y con licencia libre, de Wikimedia Commons.", textEn: "Thousands of public-domain and freely licensed classics, from Wikimedia Commons." }];
-  if (!found.length) return [box, { type: "emptyState", key: "qNone", icon: "search", title: "Sin resultados", titleEn: "No results", text: "Prueba con otra palabra o con el t\xEDtulo en ingl\xE9s.", textEn: "Try another word or the English title." }];
+  if (!found.length) return [box, { type: "emptyState", key: "qNone", icon: "search", title: "Sin resultados", titleEn: "No results", text: "Prueba con otra palabra: se busca en el t\xEDtulo en espa\xF1ol y en ingl\xE9s.", textEn: "Try another word: both the Spanish and the English titles are searched." }];
   return [box, grid("qr", found)];
 }
 function listaNodes(mine, total, from, prev, next) {
@@ -952,7 +959,7 @@ async function screen(ctx) {
   }), { nav });
 }
 async function prepStep(s) {
-  const r = await ensureCatalog();
+  const r = await ensureCatalog({ budgetMs: 4e3 });
   return { state: { ...s, prep: r.ready ? null : { progress: r.progress || 0, error: r.error ? String(r.error).slice(0, 200) : "" } } };
 }
 async function search2(s, q) {
@@ -1027,7 +1034,7 @@ function subtitlesOf(d) {
   return langs.map((lang) => ({ lang, format: "vtt", url: `${COMMONS_API}?action=timedtext&title=${encodeURIComponent(`File:${d.f}`)}&lang=${encodeURIComponent(lang)}&trackformat=vtt` }));
 }
 async function derivativesOf(file) {
-  const r = await kino.fetch(`${COMMONS_API}?action=query&format=json&formatversion=2&prop=videoinfo&viprop=derivatives%7Curl%7Cmime%7Cdimensions&titles=${encodeURIComponent(`File:${file}`)}`, { timeoutMs: 15e3 });
+  const r = await kino.fetch(`${COMMONS_API}?action=query&format=json&formatversion=2&prop=videoinfo&viprop=derivatives%7Curl%7Cmime%7Cdimensions&titles=${encodeURIComponent(`File:${file}`)}`, { timeoutMs: 15e3, headers: { "User-Agent": UA } });
   if (!r.ok) throw new Error(`Commons ${r.status}`);
   const vi = ((r.json().query || {}).pages || [])[0];
   const info = vi && vi.videoinfo && vi.videoinfo[0];

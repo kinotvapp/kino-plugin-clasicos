@@ -162,3 +162,47 @@ test("a gz that does not match the manifest count is not marked imported", async
   assert.equal(m.store.get("cat1"), undefined);
   assert.ok(m.calls.fetch.some((u) => u.endsWith(`?sha=${manifest.sha256.slice(0, 12)}`)));
 });
+
+test("native: a new sha clears the catalog first, so films gone upstream go away", async () => {
+  const r1 = remote();
+  const routes = { [MURL]: r1.manifest, [FURL]: r1.gz };
+  const m = mockKino({ native: true, routes });
+  await ensureCatalog();
+  assert.equal(m.calls.clear, 0); // first import: nothing to clear
+  const r2 = remote({ ...raw, upsert: raw.upsert.slice(0, 6) });
+  routes[MURL] = r2.manifest; routes[FURL] = r2.gz;
+  m.store.set("cat1t", "0");
+  let seen;
+  const imp = kino.catalog.importFile;
+  kino.catalog.importFile = async (o) => { seen = m.store.get("cat1"); return imp(o); };
+  assert.deepEqual(await ensureCatalog(), { ready: true });
+  assert.equal(seen, undefined); // the old sha is gone before the import: the screen shows «Preparando…»
+  assert.equal(m.calls.clear, 1);
+  assert.equal(m.cat.size, 6);
+  assert.equal(m.store.get("cat1"), r2.manifest.sha256);
+});
+
+test("a pending native job is polled even within 6 h of the last check", async () => {
+  const { gz, manifest } = remote();
+  const m = mockKino({ native: true, routes: { [MURL]: manifest, [FURL]: gz } });
+  m.store.set("cat1", "old"); m.store.set("cat1t", String(Date.now()));
+  m.store.set("cat1j", JSON.stringify({ job: "j0", sha: manifest.sha256 }));
+  assert.deepEqual(await ensureCatalog(), { ready: true });
+  assert.equal(m.store.get("cat1"), manifest.sha256);
+  assert.equal(m.calls.importFile, 0); // the job already running was polled, not restarted
+});
+
+test("fallback: the fetches never get more time than the caller's budget", async () => {
+  const { gz, manifest } = remote();
+  const m = mockKino({ routes: { [MURL]: manifest, [FURL]: gz } });
+  await ensureCatalog({ budgetMs: 4000 });
+  assert.equal(m.calls.fetchOpts.length, 2);
+  for (const o of m.calls.fetchOpts) assert.ok(o.timeoutMs <= 4000, String(o.timeoutMs));
+  assert.equal(m.cat.size, 10); // a short budget still writes at least one batch
+});
+
+test("resolve asks Commons with the KinoClasicos User-Agent", async () => {
+  const m = await withFilm([D("480p.vp9.webm", 854, 480)]);
+  await resolve("Q1000");
+  assert.match(m.calls.fetchOpts.at(-1).headers["User-Agent"], /^KinoClasicos\//);
+});

@@ -131,3 +131,33 @@ test("decade:later and decade:early browse the spans past 1960 and before 1900",
     assert.deepEqual(p.items.map((i) => i.id), ids.slice(0, 24));
   }
 });
+
+/** Runs fn with a fake clock that only kino.sleep moves; answers the fake time fn took. */
+async function clocked(m, fn) {
+  const real = Date.now, t0 = real();
+  let off = 0;
+  Date.now = () => t0 + off;
+  m.kino.sleep = async (ms) => { off += ms; };
+  try { await fn(); return off; } finally { Date.now = real; }
+}
+
+test("home waits at most 12 s on a running native import", async () => {
+  const m = setup(fixture);
+  m.kino.catalog.importStatus = async () => ({ state: "running", phase: "download" });
+  let rows;
+  const took = await clocked(m, async () => { rows = await home(D); });
+  assert.ok(took <= 12000 && took >= 9000, String(took));
+  assert.equal(rows[0].id, "preparing");
+});
+
+test("cards: Spanish name shown though the catalog title is «es · en»; English name found; licence in the overview", async () => {
+  const it = { id: "Q9", title: "El chico · The Kid", sort: 1921, data: { t: { es: "El chico", en: "The Kid" }, f: "Kid.webm", lic: "Public domain", by: "Charles Chaplin", desc: { es: "película muda" } } };
+  const m = setup({ v: 1, upsert: [it], remove: [], summary: fixture.summary });
+  await home(D);
+  const r = await search({ q: "kid" });
+  assert.equal(r.items[0].title, "El chico");
+  assert.equal(r.items[0].overview, "película muda\nLicencia: Public domain · Charles Chaplin");
+  m.kino.lang = "en";
+  assert.equal((await search({ q: "chico" })).items[0].title, "The Kid");
+  assert.match((await search({ q: "chico" })).items[0].overview, /\nLicense: Public domain · Charles Chaplin$/);
+});

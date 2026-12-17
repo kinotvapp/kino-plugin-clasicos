@@ -36,8 +36,24 @@ export function cleanText(html, max = 300) {
   return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t;
 }
 
-/** Trailers, teasers and the like are not films: out of the whole catalog. */
-export const isTrailer = (...names) => names.some((n) => /\b(trailer|tráiler|teaser|avance)\b/i.test(String(n ?? "")));
+/** Trailers, teasers and the like are not films: out of the whole catalog. No \b: "Businesstrailer", "(traileri)"; "Trailers of the West" stays. */
+export const isTrailer = (...names) => names.some((n) => /trailer(?!s\b)|tráiler|teaser|\bavance\b/i.test(String(n ?? "")));
+
+/** Excerpts, clips, muted copies and trailers may stay in the catalog but are never featured. */
+const CLIP = /excerpt|fragment|fragmento|extracto|clip|\(audio muted\)|muted|trailer|traileri|teaser|tráiler/i;
+export const isClip = (...names) => names.some((n) => CLIP.test(String(n ?? "")));
+
+/** Wikidata roots of adult films (pornographic, erotic, stag, sexploitation film); their subclasses count too (wdt:P279*). */
+export const ADULT_QIDS = ['Q185529', 'Q599558', 'Q20649407', 'Q2292320'];
+const ADULT = /porn|pornogr|stag film|erotic|erótic|sexploitation|hardcore/i;
+/** Adult films are out of the whole catalog (no 18+ gate; Kino Home shows the rows to everyone). f = { q, tes, ten, des, den }. */
+export const isAdult = (f, adultQ = new Set()) => adultQ.has(f.q) || [f.tes, f.ten, f.des, f.den].some((t) => ADULT.test(String(t ?? '')));
+
+/** The film's file: the longest real duration (Commons videoinfo), ties to the taller picture. cands = [{ file, vi }], non-empty. */
+export const longest = (cands) => cands.reduce((a, b) => ((+b.vi.duration || 0) - (+a.vi.duration || 0) || (b.vi.height || 0) - (a.vi.height || 0)) > 0 ? b : a);
+
+/** A partial run (WDQS or Commons trouble) must never be written: the weekly Action would commit it. */
+export const buildOk = (count, summaryBytes) => count >= 3000 && summaryBytes <= 262144;
 
 const byId = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const nid = (id) => +String(id).slice(1);
@@ -47,7 +63,7 @@ export function buildSummary(items, today = new Date().toISOString(), dirImgs = 
   const ids = (arr) => arr.map((i) => i.id);
   const sorted = [...items].sort((a, b) => nid(a.id) - nid(b.id));
   const subEs = (i) => (d(i).sub || []).includes('es');
-  const trailer = (i) => isTrailer(i.title, d(i).f, d(i).t?.es, d(i).t?.en);
+  const trailer = (i) => isTrailer(i.title, d(i).f, d(i).t?.es, d(i).t?.en) || isClip(i.title, d(i).f, d(i).t?.es, d(i).t?.en);
   const feature = sorted.filter((i) => !trailer(i) && (d(i).dur || 0) >= 3600);
   const rank = (i) => (subEs(i) ? 0 : 2) + (d(i).bg ? 0 : 1);
   const pool = [...feature].sort((a, b) => rank(a) - rank(b) || nid(a.id) - nid(b.id));

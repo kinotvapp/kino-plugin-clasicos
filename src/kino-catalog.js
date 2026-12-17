@@ -6,13 +6,16 @@ const PAGE = 24;
 const en = () => String(kino.lang || "es").slice(0, 2) === "en";
 const pick = (o) => (o ? (en() ? o.en || o.es : o.es || o.en) : undefined) || undefined;
 
+/** «Licencia: CC BY 3.0 · Autor» (short), so Kino's own cards credit the film as its licence asks. */
+const credit = (d) => (d.lic ? `${en() ? "License" : "Licencia"}: ${d.lic}${d.by ? " · " + String(d.by).slice(0, 80) : ""}` : "");
+
 /** A catalog item (D + id) as a Kino card. `img` is the poster (<= 400 px); `bg` is often small, so backdrop only. */
 export function toItem(d) {
   const title = pick(d.t) || d.title || d.id;
   const mins = d.dur ? Math.min(1000, Math.max(1, Math.round(d.dur / 60))) : undefined;
   return {
     id: d.id, ref: d.id, title: String(title).slice(0, 300), kind: "movie",
-    year: d.y || undefined, poster: d.img, backdrop: d.bg, overview: pick(d.desc),
+    year: d.y || undefined, poster: d.img, backdrop: d.bg, overview: [pick(d.desc), credit(d)].filter(Boolean).join("\n") || undefined,
     runtimeMinutes: mins, badges: (d.sub || []).includes("es") ? ["Subs ES"] : undefined,
   };
 }
@@ -48,7 +51,7 @@ const HOME_REFS = (s) => ["row:tonight", "row:week", "row:subs", "row:silent", "
   ...top(s.decades, 3).map((d) => `decade:${d.key}`), ...top(s.genres, 3).map((g) => `genre:${g.key}`)];
 
 async function ready() {
-  const r = await ensureCatalog();
+  const r = await ensureCatalog({ budgetMs: 12000 });
   return r.ready && summary();
 }
 

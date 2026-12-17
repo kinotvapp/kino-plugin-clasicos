@@ -6,8 +6,11 @@ const set = (k, v) => kino.storage.set(k, typeof v === "string" ? v : JSON.strin
 const json = (k) => { try { return JSON.parse(get(k)); } catch { return null; } };
 const nativeOn = () => !!kino.catalog && typeof kino.catalog.importFile === "function";
 
-async function remoteManifest() {
-  const r = await kino.fetch(MANIFEST_URL, { maxBytes: 20000, timeoutMs: 8000 });
+// a fetch never runs past the caller's budget (at least 1 s, at most Kino's 30 s)
+const left = (end, most = 30000) => Math.max(1000, Math.min(most, end - Date.now()));
+
+async function remoteManifest(end) {
+  const r = await kino.fetch(MANIFEST_URL, { maxBytes: 20000, timeoutMs: left(end, 8000) });
   if (!r.ok) throw new Error(`manifest ${r.status}`);
   const m = r.json();
   if (!m || !m.sha256 || !m.url) throw new Error("manifest sin sha256/url");
@@ -18,6 +21,8 @@ async function remoteManifest() {
 async function nativeStep(m, end) {
   let job = json(K.job);
   if (!job || job.sha !== m.sha256) {
+    // importFile only upserts: films gone upstream would stay forever, so a new catalog starts from empty (once a week at most)
+    if (get(K.sha) || job) { await kino.catalog.clear(); kino.storage.remove(K.sha); }
     const r = await kino.catalog.importFile({ url: m.url, sha256: m.sha256, gzip: true });
     job = { job: r.job, sha: m.sha256 };
     set(K.job, job);
@@ -51,13 +56,13 @@ async function fallbackStep(m, o, end) {
     part = { sha: m.sha256, pos: 0 };
     set(K.part, part);
   }
-  const r = await kino.fetch(`${m.url}?sha=${m.sha256.slice(0, 12)}`, { maxBytes: 2000000, timeoutMs: 15000 });
+  const r = await kino.fetch(`${m.url}?sha=${m.sha256.slice(0, 12)}`, { maxBytes: 2000000, timeoutMs: left(end) });
   if (!r.ok || r.truncated) throw new Error("catalog.json.gz no se pudo descargar entero");
   const file = JSON.parse(kino.crypto.gunzip(r.base64(), { inputEncoding: "base64" }));
   const items = file.upsert || [];
   // a cached gz of another build next to this manifest: do not mark it imported, try again later
   if (m.count != null && items.length !== m.count) { throw new Error("catalog.json.gz no coincide con el manifest"); }
-  if (Date.now() + 6000 > end) return { ready: false, progress: part.pos / (items.length || 1) };
+  if (Date.now() + 1000 > end) return { ready: false, progress: part.pos / (items.length || 1) };
   const size = Math.min(o.batch || BATCH, BATCH);
   let n = 0;
   while (part.pos < items.length && n < (o.maxBatches || Infinity) && (n === 0 || Date.now() + 2000 < end)) {
@@ -77,9 +82,10 @@ async function fallbackStep(m, o, end) {
 export async function ensureCatalog(o = {}) {
   const end = Date.now() + (o.budgetMs || BUDGET_MS);
   const have = get(K.sha);
-  if (have && Date.now() - Number(get(K.checked) || 0) < RECHECK_MS) return { ready: true };
+  // a pending native job is polled on every call, not every 6 h
+  if (have && !get(K.job) && Date.now() - Number(get(K.checked) || 0) < RECHECK_MS) return { ready: true };
   let m;
-  try { m = await remoteManifest(); } catch (e) { return have ? { ready: true } : { ready: false, progress: 0, error: String(e.message || e) }; }
+  try { m = await remoteManifest(end); } catch (e) { return have ? { ready: true } : { ready: false, progress: 0, error: String(e.message || e) }; }
   set(K.checked, String(Date.now()));
   if (have === m.sha256) return { ready: true };
   try {

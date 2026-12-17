@@ -1,5 +1,5 @@
 // Kino Clásicos: core (catalog sync, resolve) and the exports; the screen is in later tasks.
-import { COMMONS_API } from "./constants.js";
+import { COMMONS_API, UA } from "./constants.js";
 import { pickStreams } from "./streams.js";
 import { itemsOf } from "./catalog.js";
 
@@ -12,7 +12,7 @@ export function subtitlesOf(d) {
 }
 
 async function derivativesOf(file) {
-  const r = await kino.fetch(`${COMMONS_API}?action=query&format=json&formatversion=2&prop=videoinfo&viprop=derivatives%7Curl%7Cmime%7Cdimensions&titles=${encodeURIComponent(`File:${file}`)}`, { timeoutMs: 15000 });
+  const r = await kino.fetch(`${COMMONS_API}?action=query&format=json&formatversion=2&prop=videoinfo&viprop=derivatives%7Curl%7Cmime%7Cdimensions&titles=${encodeURIComponent(`File:${file}`)}`, { timeoutMs: 15000, headers: { "User-Agent": UA } });
   if (!r.ok) throw new Error(`Commons ${r.status}`);
   const vi = ((r.json().query || {}).pages || [])[0];
   const info = vi && vi.videoinfo && vi.videoinfo[0];

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isTrailer, licenceOk, cleanText, genreKey, buildSummary, pickStreams } from '../scripts/catalog-lib.mjs';
+import { isTrailer, isClip, isAdult, longest, buildOk, licenceOk, cleanText, genreKey, buildSummary, pickStreams } from '../scripts/catalog-lib.mjs';
 import { streamOrder, isPlayable, hasAudio } from '../src/streams.js';
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/commons.json', import.meta.url), 'utf8'));
+const films = JSON.parse(readFileSync(new URL('./fixtures/films.json', import.meta.url), 'utf8'));
 const sp = JSON.parse(readFileSync(new URL('./fixtures/sparql.json', import.meta.url), 'utf8'));
 
 test('licences: PD/CC0/CC BY/CC BY-SA in; NC, ND, unknown out', () => {
@@ -71,4 +72,30 @@ test('trailers are detected and never featured', () => {
   const mk = (n, title, f) => ({ id: 'Q' + n, title, data: { f, t: { en: title }, dur: 5400, y: 1940 } });
   const s = buildSummary([mk(1, 'Citizen Kane Trailer', 'CK Trailer.webm'), mk(2, 'Film', 'Film.webm'), mk(3, 'Other', 'Other - Teaser.webm')]);
   assert.deepEqual(s.featured, ['Q2']);
+});
+
+test('trailers: no word boundary needed ("Businesstrailer", "(traileri)")', () => {
+  for (const n of ['Mr Smith Businesstrailer.webm', 'Elokuva (traileri).webm']) assert.equal(isTrailer(n), true, n);
+});
+
+test('adult films are out: Wikidata genre/class or the words of their titles and descriptions', () => {
+  const adultQ = new Set(films.adultWikidata);
+  for (const f of films.adult) assert.equal(isAdult(f, adultQ), true, f.ten || f.tes);
+  for (const f of films.clean) assert.equal(isAdult(f, adultQ), false, f.ten);
+});
+
+test('the longest file wins (ties: the taller picture); an excerpt is never featured', () => {
+  assert.equal(longest(films.files).file, 'Film 720.webm');
+  assert.equal(longest([films.files[0]]).file, 'Film (excerpt).webm');
+  const mk = (n, f, dur) => ({ id: 'Q' + n, title: 'T' + n, data: { f, t: { en: 'T' + n }, dur } });
+  const s = buildSummary([mk(1, 'Film (excerpt).webm', 7200), mk(2, 'Film (audio muted).webm', 7200), mk(3, 'Film fragmento.webm', 7200), mk(4, 'Film.webm', 7200), mk(5, 'Short.webm', 1200)]);
+  assert.deepEqual(s.featured.slice(0, 1), ['Q4']);
+  for (const q of ['Q1', 'Q2', 'Q3']) assert.ok(!s.featured.includes(q), q);
+  assert.equal(isClip('Nosferatu.webm'), false);
+});
+
+test('a partial run is refused', () => {
+  assert.equal(buildOk(4000, 140000), true);
+  assert.equal(buildOk(2999, 140000), false);
+  assert.equal(buildOk(4000, 262145), false);
 });

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { cleanText, licenceOk, genreKey, GENRE_QIDS, buildSummary, isTrailer } from './catalog-lib.mjs';
+import { cleanText, licenceOk, genreKey, GENRE_QIDS, buildSummary, isTrailer, isClip, isAdult, ADULT_QIDS, longest, buildOk } from './catalog-lib.mjs';
 import { pickStreams, isPlayable, hasAudio } from '../src/streams.js';
 
 const UA = 'KinoClasicos/1.0 (https://github.com/kinotvapp/kino-plugin-clasicos)';
@@ -59,6 +59,7 @@ console.log(sparqlFilms, 'films');
 
 // 2. details in chunks (keeps each WDQS query far below 60 s)
 const dirImgs = {};
+const adultQ = new Set();
 for (const ch of chunks([...films.keys()], 300)) {
   const vals = ch.map((q) => 'wd:' + q).join(' ');
   const main = await sparql(`SELECT ?film (SAMPLE(?les) AS ?les_) (SAMPLE(?len) AS ?len_) (SAMPLE(?des) AS ?des_) (SAMPLE(?den) AS ?den_) (MIN(?date) AS ?date_) (SAMPLE(?dur) AS ?dur_) (SAMPLE(?poster) AS ?poster_) (SAMPLE(?image) AS ?image_) WHERE { VALUES ?film { ${vals} }
@@ -68,7 +69,8 @@ for (const ch of chunks([...films.keys()], 300)) {
     OPTIONAL { ?film wdt:P3383 ?poster } OPTIONAL { ?film wdt:P18 ?image } } GROUP BY ?film`);
   for (const b of main) {
     const f = films.get(qid(v(b, 'film')));
-    Object.assign(f, { tes: v(b, 'les_'), ten: v(b, 'len_'), des: v(b, 'des_'), den: v(b, 'den_'), date: v(b, 'date_'), dur: v(b, 'dur_'), poster: v(b, 'poster_'), image: v(b, 'image_') });
+    // Wikidata's runtime (dur_) is not used: dur comes from the chosen file itself
+    Object.assign(f, { tes: v(b, 'les_'), ten: v(b, 'len_'), des: v(b, 'des_'), den: v(b, 'den_'), date: v(b, 'date_'), poster: v(b, 'poster_'), image: v(b, 'image_') });
   }
   for (const b of await sparql(`SELECT ?film ?dir ?dirLabel ?dimg WHERE { VALUES ?film { ${vals} } ?film wdt:P57 ?dir. OPTIONAL { ?dir wdt:P18 ?dimg } SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". } }`)) {
     const f = films.get(qid(v(b, 'film'))), q = qid(v(b, 'dir')), n = v(b, 'dirLabel');
@@ -77,12 +79,14 @@ for (const ch of chunks([...films.keys()], 300)) {
   }
   for (const b of await sparql(`SELECT DISTINCT ?film ?g WHERE { VALUES ?film { ${vals} } VALUES ?g { ${GENRE_QIDS.map((q) => 'wd:' + q).join(' ')} } ?film wdt:P136/wdt:P279* ?g }`)) (films.get(qid(v(b, 'film'))).gq ||= new Set()).add(qid(v(b, 'g')));
   for (const b of await sparql(`SELECT DISTINCT ?film ?l WHERE { VALUES ?film { ${vals} } ?film wdt:P364 ?l }`)) (films.get(qid(v(b, 'film'))).lang ||= new Set()).add(qid(v(b, 'l')));
+  for (const b of await sparql(`SELECT DISTINCT ?film WHERE { VALUES ?film { ${vals} } VALUES ?a { ${ADULT_QIDS.map((q) => 'wd:' + q).join(' ')} } { ?film wdt:P136/wdt:P279* ?a } UNION { ?film wdt:P31/wdt:P279* ?a } }`)) adultQ.add(qid(v(b, 'film')));
   console.log('details', ch[0]);
 }
 
-// 3. Commons: licence, derivatives, frame thumbnail (960px; 330px variant derived from it)
-for (const f of films.values()) f.file = f.files.sort()[0];
-const titles = [...films.values()].map((f) => 'File:' + f.file);
+// 3. Commons: licence, derivatives, duration, frame thumbnail (960px; 330px variant derived from it) of every file of every film
+let adult = 0;
+for (const f of films.values()) if (isAdult(f, adultQ)) { films.delete(f.q); adult++; }
+const titles = [...new Set([...films.values()].flatMap((f) => f.files.sort().map((x) => 'File:' + x)))];
 const cinfo = new Map();
 const rejected = { licence: 0, missing: 0, unplayable: 0 };
 for (const [i, ch] of chunks(titles, 50).entries()) {
@@ -97,13 +101,18 @@ let trailers = 0;
 const licCount = {};
 const accepted = [];
 for (const f of films.values()) {
-  const vi = cinfo.get('File:' + f.file);
-  if (isTrailer(f.file, f.tes, f.ten)) { trailers++; continue; }
-  if (!vi) { rejected.missing++; continue; }
-  if (!licenceOk(vi.extmetadata)) { rejected.licence++; continue; }
-  const streams = pickStreams(vi.derivatives, { url: vi.url?.replace(/\?.*$/, ''), mime: vi.mime, width: vi.width, height: vi.height });
-  if (!isPlayable(streams)) { rejected.unplayable++; continue; }
-  accepted.push({ f, vi, streams });
+  if (isTrailer(f.tes, f.ten)) { trailers++; continue; }
+  const found = f.files.map((file) => ({ file, vi: cinfo.get('File:' + file) })).filter((c) => c.vi);
+  if (!found.length) { rejected.missing++; continue; }
+  const notTrailers = found.filter((c) => !isTrailer(c.file));
+  if (!notTrailers.length) { trailers++; continue; }
+  const free = notTrailers.filter((c) => licenceOk(c.vi.extmetadata));
+  if (!free.length) { rejected.licence++; continue; }
+  const play = free.map((c) => ({ ...c, streams: pickStreams(c.vi.derivatives, { url: c.vi.url?.replace(/\?.*$/, ''), mime: c.vi.mime, width: c.vi.width, height: c.vi.height }) })).filter((c) => isPlayable(c.streams));
+  if (!play.length) { rejected.unplayable++; continue; }
+  const best = longest(play);
+  f.file = best.file;
+  accepted.push({ f, vi: best.vi, streams: best.streams });
 }
 
 // 4. subtitles: TimedText (ns 102) pages for es/en, checked with prop=info, 50 titles per request
@@ -119,7 +128,9 @@ for (const [i, ch] of chunks(tt, 50).entries()) {
 
 for (const { f, vi, streams } of accepted) {
   const ext = vi.extmetadata || {};
-  const title = cleanText(f.tes || f.ten || f.file.replace(/\.[^.]+$/, ''), 300);
+  // "es · en": kino.catalog.search matches either name; the cards show t.es / t.en
+  const two = f.tes && f.ten && cleanText(f.tes).toLowerCase() !== cleanText(f.ten).toLowerCase();
+  const title = cleanText(two ? `${f.tes} · ${f.ten}` : f.tes || f.ten || f.file.replace(/\.[^.]+$/, ''), 300);
   const y = f.date ? parseInt(f.date, 10) : 0;
   const dq = f.dirs ? [...f.dirs.keys()] : [];
   const d = {
@@ -133,7 +144,7 @@ for (const { f, vi, streams } of accepted) {
   if (names.length) { d.d = dq.filter((q) => f.dirs.get(q)).map((q) => cleanText(f.dirs.get(q), 80)); d.dq = dq.filter((q) => f.dirs.get(q)); }
   const g = [...(f.gq || [])].map(genreKey).filter(Boolean);
   if (g.length) d.g = [...new Set(g)];
-  const dur = Math.round(+f.dur || vi.duration || 0);
+  const dur = Math.round(+vi.duration || 0);
   if (dur > 0) d.dur = dur;
   const frame = vi.thumburl?.replace('thumb.wikimedia.org', 'upload.wikimedia.org').replace(/\?.*$/, '');
   const img = f.poster ? thumbOf(f.poster, 330) : f.image ? thumbOf(f.image, 330) : frame?.replace(/\/(\d+)px-/, (m, w) => (+w > 400 ? '/330px-' : m));
@@ -160,14 +171,19 @@ try {
   if (JSON.stringify(old.upsert) === JSON.stringify(items)) builtAt = old.summary.builtAt;
 } catch {}
 const summary = buildSummary(items, builtAt, dirImgs);
+const summaryBytes = Buffer.byteLength(JSON.stringify(summary));
+if (!buildOk(items.length, summaryBytes)) {
+  console.error(`refusing to write a partial catalog: ${items.length} films, summary ${summaryBytes} bytes`);
+  process.exit(1);
+}
 const gz = gzipSync(Buffer.from(JSON.stringify({ v: 1, upsert: items, remove: [], summary })), { level: 9 });
 mkdirSync(OUT, { recursive: true });
 writeFileSync(new URL('catalog.json.gz', OUT), gz);
 const manifest = { v: 1, url: 'https://raw.githubusercontent.com/kinotvapp/kino-plugin-clasicos/main/catalog/catalog.json.gz', sha256: createHash('sha256').update(gz).digest('hex'), bytes: gz.length, count: items.length, builtAt };
 writeFileSync(new URL('manifest.json', OUT), JSON.stringify(manifest, null, 2) + '\n');
 const stats = {
-  sparqlFilms, accepted: items.length, rejected, trailers, subEs: summary.subsEs.length, silent: summary.silent.length, gzBytes: gz.length,
-  summaryBytes: Buffer.byteLength(JSON.stringify(summary)), licences: licCount, seconds: Math.round((Date.now() - t0) / 1000),
+  sparqlFilms, accepted: items.length, rejected, adult, trailers, clipsNotFeatured: items.filter((i) => i.data.dur >= 3600 && !summary.featured.includes(i.id) && isClip(i.title, i.data.f)).length, subEs: summary.subsEs.length, silent: summary.silent.length, gzBytes: gz.length,
+  summaryBytes, licences: licCount, seconds: Math.round((Date.now() - t0) / 1000),
 };
 console.log(JSON.stringify(stats, null, 1));
 writeFileSync(new URL('../.cache/stats.json', import.meta.url), JSON.stringify(stats));

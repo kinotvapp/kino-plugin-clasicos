@@ -8,9 +8,12 @@ Plugin de [Kino](https://github.com/kinotvapp) con cine clásico y de dominio p�
 
 ### Fuentes y licencias
 
-- **Wikidata**: títulos, descripciones, año, duración, directores y géneros (consulta SPARQL).
-- **Wikimedia Commons**: los archivos de video, sus fotogramas y los subtítulos (páginas TimedText).
+- **Wikidata**: títulos, descripciones, año, directores y géneros (consulta SPARQL).
+- **Wikimedia Commons**: los archivos de video, su duración real, sus fotogramas y los subtítulos (páginas TimedText). Si una película tiene varios archivos se usa el más largo.
 - Solo entran videos con licencia **dominio público, CC0, CC BY o CC BY-SA** (cualquier versión). Se excluyen NC, ND y licencias desconocidas, y también los tráilers y teasers.
+- No entra contenido para adultos (pornográfico, erótico, stag film o sexploitation, por su género en Wikidata o por su título y descripción): el plugin no tiene control de edad y las filas de inicio las ve todo el mundo.
+- Los fragmentos, clips y copias sin audio pueden estar en el catálogo, pero nunca en las destacadas.
+- La «Función de esta noche» cambia a medianoche **UTC**: Kino no le da al plugin la zona horaria.
 
 ### Atribución
 
@@ -25,7 +28,7 @@ npm install
 npm run catalog
 ```
 
-Las respuestas de Wikimedia se guardan en `.cache/`, así que repetirlo es rápido.
+Las respuestas de Wikimedia se guardan en `.cache/`, así que repetirlo es rápido. Si salen menos de 3000 películas o el resumen pasa de 256 KiB, el script no escribe nada y termina con error.
 
 ### Desarrollo
 
@@ -42,9 +45,12 @@ A [Kino](https://github.com/kinotvapp) plugin with classic and public-domain cin
 
 ### Sources and licences
 
-- **Wikidata**: titles, descriptions, year, runtime, directors and genres (SPARQL).
-- **Wikimedia Commons**: the video files, their frames and the subtitles (TimedText pages).
+- **Wikidata**: titles, descriptions, year, directors and genres (SPARQL).
+- **Wikimedia Commons**: the video files, their real runtime, their frames and the subtitles (TimedText pages). When a film has several files, the longest is used.
 - Only videos under **public domain, CC0, CC BY or CC BY-SA** (any version) are included. NC, ND and unknown licences are excluded, as are trailers and teasers.
+- No adult content (pornographic, erotic, stag or sexploitation films, by their Wikidata genre or by their title and description): the plugin has no age gate and everyone sees the home rows.
+- Excerpts, clips and muted copies may be in the catalog, but never among the featured films.
+- "Tonight's feature" changes at midnight **UTC**: Kino gives the plugin no time zone.
 
 ### Attribution
 
@@ -59,7 +65,7 @@ npm install
 npm run catalog
 ```
 
-Wikimedia responses are cached in `.cache/`, so re-running is fast.
+Wikimedia responses are cached in `.cache/`, so re-running is fast. With fewer than 3000 films or a summary over 256 KiB, the script writes nothing and exits with an error.
 
 ### Development
 

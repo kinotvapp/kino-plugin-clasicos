@@ -74,7 +74,7 @@ export async function screen(ctx) {
 
 /** Runs a step of the catalog import; the state's `prep` keeps the progress (the screen's timer asks again until ready). */
 async function prepStep(s) {
-  const r = await ensureCatalog();
+  const r = await ensureCatalog({ budgetMs: 4000 }); // short: taps wait on it; the `every` tick carries on
   return { state: { ...s, prep: r.ready ? null : { progress: r.progress || 0, error: r.error ? String(r.error).slice(0, 200) : "" } } };
 }
 

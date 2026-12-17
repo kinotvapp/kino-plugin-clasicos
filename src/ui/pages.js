@@ -28,7 +28,7 @@ export function buscarNodes(s, found) {
     }],
   };
   if (!s.q) return [box, { type: "emptyState", key: "qHint", icon: "search", title: "Busca una película", titleEn: "Find a film", text: "Miles de clásicos de dominio público y con licencia libre, de Wikimedia Commons.", textEn: "Thousands of public-domain and freely licensed classics, from Wikimedia Commons." }];
-  if (!found.length) return [box, { type: "emptyState", key: "qNone", icon: "search", title: "Sin resultados", titleEn: "No results", text: "Prueba con otra palabra o con el título en inglés.", textEn: "Try another word or the English title." }];
+  if (!found.length) return [box, { type: "emptyState", key: "qNone", icon: "search", title: "Sin resultados", titleEn: "No results", text: "Prueba con otra palabra: se busca en el título en español y en inglés.", textEn: "Try another word: both the Spanish and the English titles are searched." }];
   return [box, grid("qr", found)];
 }
 

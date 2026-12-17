@@ -2,15 +2,15 @@
 import { gunzipSync } from "node:zlib";
 
 export function mockKino({ routes = {}, native = false, nativeStatus = null } = {}) {
-  const store = new Map(), cat = new Map(), calls = { fetch: [], upsert: [], clear: 0, importFile: 0 };
+  const store = new Map(), cat = new Map(), calls = { fetch: [], fetchOpts: [], upsert: [], clear: 0, importFile: 0 };
   const res = (v) => ({ ok: true, status: 200, truncated: false, json: () => v, text: () => JSON.stringify(v), base64: () => v.toString("base64") });
   const kino = {
     lang: "es", device: "phone",
     sleep: async () => {},
     error: (code, message) => Object.assign(new Error(message), { code }),
     storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => { store.set(k, v); }, remove: (k) => { store.delete(k); } },
-    fetch: async (url) => {
-      calls.fetch.push(url);
+    fetch: async (url, opts) => {
+      calls.fetch.push(url); calls.fetchOpts.push(opts);
       const hit = Object.keys(routes).find((p) => url.startsWith(p));
       if (!hit) return { ok: false, status: 404, json: () => ({}), text: () => "", base64: () => "" };
       const v = typeof routes[hit] === "function" ? routes[hit](url) : routes[hit];
