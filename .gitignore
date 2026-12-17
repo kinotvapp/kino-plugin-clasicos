@@ -1,0 +1,5 @@
+node_modules/
+.superpowers/
+.kino-files/
+.kino-secrets.json
+.kino-*.json
