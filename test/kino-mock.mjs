@@ -21,6 +21,13 @@ export function mockKino({ routes = {}, native = false, nativeStatus = null } = 
       get: async (ids) => ids.map((i) => cat.get(i)).filter(Boolean),
       clear: async () => { calls.clear++; cat.clear(); },
       count: async () => cat.size,
+      // every word somewhere in the title, ignoring case and accents (as Kino's)
+      search: async ({ q = "", limit = 50, offset = 0 } = {}) => {
+        const fold = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const words = fold(q).split(/\s+/).filter(Boolean);
+        const hits = [...cat.values()].filter((i) => words.every((w) => fold(i.title).includes(w)));
+        return { items: hits.slice(offset, offset + limit), total: hits.length };
+      },
     },
   };
   if (native) {
