@@ -1,0 +1,361 @@
+{
+ "v": 1,
+ "upsert": [
+  {
+   "id": "Q1000",
+   "title": "Película 0",
+   "sort": 1920,
+   "data": {
+    "t": {
+     "es": "Película 0",
+     "en": "Film 0"
+    },
+    "y": 1920,
+    "d": [
+     "Director 0"
+    ],
+    "dq": [
+     "Q5000"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 600,
+    "f": "Film_0.webm",
+    "img": "https://upload.wikimedia.org/p0.jpg",
+    "sub": [],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1001",
+   "title": "Película 1",
+   "sort": 1921,
+   "data": {
+    "t": {
+     "es": "Película 1",
+     "en": "Film 1"
+    },
+    "y": 1921,
+    "d": [
+     "Director 1"
+    ],
+    "dq": [
+     "Q5001"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 1200,
+    "f": "Film_1.webm",
+    "img": "https://upload.wikimedia.org/p1.jpg",
+    "sub": [
+     "en",
+     "es"
+    ],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1002",
+   "title": "Película 2",
+   "sort": 1922,
+   "data": {
+    "t": {
+     "es": "Película 2",
+     "en": "Film 2"
+    },
+    "y": 1922,
+    "d": [
+     "Director 2"
+    ],
+    "dq": [
+     "Q5002"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 1800,
+    "f": "Film_2.webm",
+    "img": "https://upload.wikimedia.org/p2.jpg",
+    "sub": [],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1003",
+   "title": "Película 3",
+   "sort": 1923,
+   "data": {
+    "t": {
+     "es": "Película 3",
+     "en": "Film 3"
+    },
+    "y": 1923,
+    "d": [
+     "Director 0"
+    ],
+    "dq": [
+     "Q5000"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 2400,
+    "f": "Film_3.webm",
+    "img": "https://upload.wikimedia.org/p3.jpg",
+    "sub": [
+     "en",
+     "es"
+    ],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1004",
+   "title": "Película 4",
+   "sort": 1924,
+   "data": {
+    "t": {
+     "es": "Película 4",
+     "en": "Film 4"
+    },
+    "y": 1924,
+    "d": [
+     "Director 1"
+    ],
+    "dq": [
+     "Q5001"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 3000,
+    "f": "Film_4.webm",
+    "img": "https://upload.wikimedia.org/p4.jpg",
+    "sub": [],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1005",
+   "title": "Película 5",
+   "sort": 1925,
+   "data": {
+    "t": {
+     "es": "Película 5",
+     "en": "Film 5"
+    },
+    "y": 1925,
+    "d": [
+     "Director 2"
+    ],
+    "dq": [
+     "Q5002"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 3600,
+    "f": "Film_5.webm",
+    "img": "https://upload.wikimedia.org/p5.jpg",
+    "sub": [
+     "en",
+     "es"
+    ],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1006",
+   "title": "Película 6",
+   "sort": 1926,
+   "data": {
+    "t": {
+     "es": "Película 6",
+     "en": "Film 6"
+    },
+    "y": 1926,
+    "d": [
+     "Director 0"
+    ],
+    "dq": [
+     "Q5000"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 4200,
+    "f": "Film_6.webm",
+    "img": "https://upload.wikimedia.org/p6.jpg",
+    "sub": [],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1007",
+   "title": "Película 7",
+   "sort": 1927,
+   "data": {
+    "t": {
+     "es": "Película 7",
+     "en": "Film 7"
+    },
+    "y": 1927,
+    "d": [
+     "Director 1"
+    ],
+    "dq": [
+     "Q5001"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 4800,
+    "f": "Film_7.webm",
+    "img": "https://upload.wikimedia.org/p7.jpg",
+    "sub": [
+     "en",
+     "es"
+    ],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1008",
+   "title": "Película 8",
+   "sort": 1928,
+   "data": {
+    "t": {
+     "es": "Película 8",
+     "en": "Film 8"
+    },
+    "y": 1928,
+    "d": [
+     "Director 2"
+    ],
+    "dq": [
+     "Q5002"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 5400,
+    "f": "Film_8.webm",
+    "img": "https://upload.wikimedia.org/p8.jpg",
+    "sub": [],
+    "lic": "Public domain"
+   }
+  },
+  {
+   "id": "Q1009",
+   "title": "Película 9",
+   "sort": 1929,
+   "data": {
+    "t": {
+     "es": "Película 9",
+     "en": "Film 9"
+    },
+    "y": 1929,
+    "d": [
+     "Director 0"
+    ],
+    "dq": [
+     "Q5000"
+    ],
+    "g": [
+     "comedia"
+    ],
+    "dur": 6000,
+    "f": "Film_9.webm",
+    "img": "https://upload.wikimedia.org/p9.jpg",
+    "sub": [
+     "en",
+     "es"
+    ],
+    "lic": "Public domain"
+   }
+  }
+ ],
+ "remove": [],
+ "summary": {
+  "builtAt": "2026-12-17T00:00:00Z",
+  "count": 10,
+  "featured": [
+   "Q1000",
+   "Q1001",
+   "Q1002",
+   "Q1003",
+   "Q1004"
+  ],
+  "shorts": [
+   "Q1000",
+   "Q1001",
+   "Q1002"
+  ],
+  "subsEs": [
+   "Q1001",
+   "Q1003",
+   "Q1005",
+   "Q1007",
+   "Q1009"
+  ],
+  "silent": [
+   "Q1000",
+   "Q1001",
+   "Q1002",
+   "Q1003"
+  ],
+  "decades": [
+   {
+    "key": "1920",
+    "count": 10,
+    "ids": [
+     "Q1000",
+     "Q1001",
+     "Q1002",
+     "Q1003",
+     "Q1004",
+     "Q1005",
+     "Q1006",
+     "Q1007",
+     "Q1008",
+     "Q1009"
+    ]
+   }
+  ],
+  "directors": [
+   {
+    "q": "Q5000",
+    "name": "Director 0",
+    "count": 4,
+    "ids": [
+     "Q1000",
+     "Q1001",
+     "Q1002",
+     "Q1003"
+    ]
+   }
+  ],
+  "genres": [
+   {
+    "key": "comedia",
+    "es": "Comedia",
+    "en": "Comedy",
+    "count": 10,
+    "ids": [
+     "Q1000",
+     "Q1001",
+     "Q1002",
+     "Q1003",
+     "Q1004",
+     "Q1005",
+     "Q1006",
+     "Q1007",
+     "Q1008",
+     "Q1009"
+    ]
+   }
+  ]
+ }
+}
